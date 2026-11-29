@@ -27,7 +27,9 @@ async function send(method, path, init) {
     for (let attempt = 0; ; attempt += 1) {
       try {
         const res = await fetch(`/api${path}`, init);
-        const waitMore = [502, 503, 504].includes(res.status) && Date.now() - start < WAKE_LIMIT;
+        // While waking, Render can answer with its own web page instead of the app's data
+        const renderPage = res.ok && res.status !== 204 && !(res.headers.get('content-type') || '').includes('json');
+        const waitMore = ([502, 503, 504].includes(res.status) || renderPage) && Date.now() - start < WAKE_LIMIT;
         if (!waitMore) return res;
       } catch (err) {
         // No answer at all: the connection dropped while the server was starting
