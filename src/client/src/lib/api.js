@@ -6,9 +6,45 @@ export const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localSt
 let onUnauthorized = () => {};
 export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn; };
 
+// Render's free server sleeps after a quiet period and takes up to a minute to wake.
+// While a request is slow, the app shows a "waking up" notice, and requests that hit
+// the waking server (502/503/504, or no answer at all for reads) are tried again.
+let slow = 0;
+export let waking = false;
+const setWaking = (v) => {
+  if (v === waking) return;
+  waking = v;
+  window.dispatchEvent(new CustomEvent('sa-waking', { detail: v }));
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const WAKE_LIMIT = 100_000;   // give the server this long to wake up
+
+async function send(method, path, init) {
+  const start = Date.now();
+  const timer = setTimeout(() => { slow += 1; setWaking(true); }, 4000);
+  let counted = false;
+  try {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        const res = await fetch(`/api${path}`, init);
+        const waitMore = [502, 503, 504].includes(res.status) && Date.now() - start < WAKE_LIMIT;
+        if (!waitMore) return res;
+      } catch (err) {
+        // No answer at all: the connection dropped while the server was starting
+        if (method !== 'GET' || err.name === 'AbortError' || Date.now() - start >= WAKE_LIMIT) throw err;
+      }
+      if (!counted) { counted = true; clearTimeout(timer); slow += 1; setWaking(true); }
+      await sleep(Math.min(2000 + attempt * 1000, 5000));
+    }
+  } finally {
+    clearTimeout(timer);
+    if (counted || Date.now() - start >= 4000) { slow = Math.max(0, slow - 1); if (!slow) setWaking(false); }
+  }
+}
+
 async function request(method, path, body) {
   const isForm = body instanceof FormData;
-  const res = await fetch(`/api${path}`, {
+  const res = await send(method, path, {
     method,
     headers: {
       ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),

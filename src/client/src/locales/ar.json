@@ -1419,5 +1419,8 @@
 "Seen by {a}": "شاهده {a}",
 "Seen by {a} and {b}": "شاهده {a} و{b}",
 "Seen by {a}, {b} and {n} more": "شاهده {a} و{b} و{n} آخرون",
-"including you": "بما فيهم أنت"
+"including you": "بما فيهم أنت",
+"Waking up the server…": "جارٍ تشغيل الخادم…",
+"After a quiet period this can take up to a minute.": "بعد فترة من عدم الاستخدام قد يستغرق ذلك حتى دقيقة.",
+"Almost there. Thanks for waiting.": "اقتربنا. شكرًا على الانتظار."
 }

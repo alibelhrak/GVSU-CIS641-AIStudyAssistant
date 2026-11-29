@@ -5,6 +5,7 @@ import { ThemeProvider } from './lib/theme.jsx';
 import { AuthProvider } from './lib/auth.jsx';
 import App from './App.jsx';
 import { initI18n } from './lib/i18n.jsx';
+import WakeNotice from './lib/wake.jsx';
 import './styles.css';
 
 // Load the chosen language first, so the app never flashes in English
@@ -14,6 +15,7 @@ initI18n().finally(() => createRoot(document.getElementById('root')).render(
       <BrowserRouter>
         <AuthProvider>
           <App />
+          <WakeNotice />
         </AuthProvider>
       </BrowserRouter>
     </ThemeProvider>

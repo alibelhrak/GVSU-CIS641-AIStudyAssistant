@@ -3,7 +3,7 @@
 //   and fall back to the saved copy when offline.
 // - Built files in /assets/ never change (their names have a hash), so the saved copy is used.
 // - /api/ (your data, the AI chat) is never saved here; it always goes to the server.
-const CACHE = 'study-assistant-v1';
+const CACHE = 'study-assistant-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/logo.png'])).then(() => self.skipWaiting()));
@@ -22,13 +22,33 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
 
-  // Opening a page: internet first, saved app as a backup when offline
+  // Opening a page: internet first, so a new deploy shows up right away. If the server is
+  // asleep (Render's free plan) and hasn't answered in 3 seconds, open the saved app instead;
+  // it then shows "Waking up the server…" while the server starts. The fresh copy still
+  // gets saved for next time.
   if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req)
-        .then((res) => { caches.open(CACHE).then((c) => c.put('/', res.clone())); return res; })
-        .catch(() => caches.match('/')),
-    );
+    const fresh = fetch(req).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('/', copy)); }
+      return res;
+    });
+    event.respondWith(new Promise((resolve) => {
+      let done = false;
+      const useSaved = () => caches.match('/').then((hit) => {
+        if (done) return;
+        if (hit) { done = true; resolve(hit); }
+      });
+      const timer = setTimeout(useSaved, 3000);
+      fresh.then((res) => {
+        if (done) return;
+        if (res.ok || res.status < 500) { done = true; clearTimeout(timer); resolve(res); return; }
+        clearTimeout(timer);
+        caches.match('/').then((hit) => { if (!done) { done = true; resolve(hit || res); } });
+      }).catch(() => {
+        clearTimeout(timer);
+        caches.match('/').then((hit) => { if (!done) { done = true; resolve(hit || Response.error()); } });
+      });
+    }));
+    event.waitUntil(fresh.catch(() => {}));
     return;
   }
 

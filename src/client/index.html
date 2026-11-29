@@ -29,9 +29,11 @@
         if (bar) document.querySelector('meta[name=theme-color]').setAttribute('content', bar);
       } catch (e) {}
     </script>
+    <style>html[data-theme=dark]{background:#191919}html[data-theme=paper]{background:#fbf8f1}html[data-theme=midnight]{background:#0e1322}</style>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Shown instantly while the app loads; the app replaces it -->
+    <div id="root"><div style="min-height:100vh;display:flex;align-items:center;justify-content:center"><img src="/logo.png" alt="" width="64" height="64" style="border-radius:16px;opacity:.9" /></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

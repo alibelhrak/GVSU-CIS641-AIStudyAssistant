@@ -1411,5 +1411,8 @@
 "Seen by {a}": "Visto por {a}",
 "Seen by {a} and {b}": "Visto por {a} y {b}",
 "Seen by {a}, {b} and {n} more": "Visto por {a}, {b} y {n} más",
-"including you": "incluido tú"
+"including you": "incluido tú",
+"Waking up the server…": "Despertando el servidor…",
+"After a quiet period this can take up to a minute.": "Tras un periodo de inactividad, esto puede tardar hasta un minuto.",
+"Almost there. Thanks for waiting.": "Ya casi está. Gracias por esperar."
 }

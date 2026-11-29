@@ -14,7 +14,18 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     setUnauthorizedHandler(signOut);
     if (!getToken()) { setReady(true); return; }
-    api.get('/auth/me').then((r) => setUser(r.user)).catch(signOut).finally(() => setReady(true));
+    // Only a "not signed in" answer signs the student out. If the server is still waking
+    // up or the internet dropped, keep the saved sign-in and try again.
+    let stop = false;
+    const load = () => api.get('/auth/me')
+      .then((r) => { if (!stop) { setUser(r.user); setReady(true); } })
+      .catch((err) => {
+        if (stop) return;
+        if (err.status === 401 || err.status === 403 || err.status === 404) { signOut(); setReady(true); }
+        else setTimeout(load, 4000);
+      });
+    load();
+    return () => { stop = true; };
   }, []);
 
   const signIn = ({ token, user: u }) => { setToken(token); setUser(u); };

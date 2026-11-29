@@ -1408,5 +1408,8 @@
 "Seen by {a}": "Vu par {a}",
 "Seen by {a} and {b}": "Vu par {a} et {b}",
 "Seen by {a}, {b} and {n} more": "Vu par {a}, {b} et {n} autres",
-"including you": "dont vous"
+"including you": "dont vous",
+"Waking up the server…": "Réveil du serveur…",
+"After a quiet period this can take up to a minute.": "Après une période d’inactivité, cela peut prendre jusqu’à une minute.",
+"Almost there. Thanks for waiting.": "Presque prêt. Merci de patienter."
 }

@@ -145,6 +145,16 @@ function PageHeader() {
   );
 }
 
+/** First screen while the saved sign-in is checked (and the server wakes up) */
+function Splash() {
+  return (
+    <div className="splash" aria-label="Loading" role="status">
+      <img src="/logo.png" alt="" width={64} height={64} />
+      <span className="splash-spin" aria-hidden="true" />
+    </div>
+  );
+}
+
 function Skeleton() {
   return (
     <div className="view" aria-label="Loading">
@@ -272,7 +282,7 @@ export default function App() {
     if (!chosenHere() && user.language && user.language !== getLang()) setLang(user.language, { save: false });
     else if (user.language !== getLang()) setLang(getLang(), { reload: false });
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!ready) return null;
+  if (!ready) return <Splash />;
   // The privacy policy (and account deletion) works signed in or out, outside the app's sidebar
   if (pathname === '/privacy') return <Privacy />;
   if (pathname === '/guidelines') return <Guidelines />;
