@@ -130,7 +130,7 @@ export async function exportWord(editor, note) {
 }
 
 // ---------- Import ----------
-export const IMPORT_TYPES = '.md,.markdown,.txt,.html,.htm,.docx';
+export const IMPORT_TYPES = '.md,.markdown,.txt,.html,.htm,.docx,.xlsx,.ods,.csv,.tsv';
 const MAX = 15 * 1024 * 1024;
 
 /** Reads a file and returns { title, blocks } for a new page. `parser` is any BlockNote editor (it only parses). */
@@ -151,8 +151,12 @@ export async function importFile(file, parser) {
   } else if (ext === 'md' || ext === 'markdown' || ext === 'txt') {
     const text = await file.text();
     blocks = ext === 'txt' ? text.split(/\r?\n/).map((line) => ({ type: 'paragraph', content: line })) : await parser.tryParseMarkdownToBlocks(text);
+  } else if (ext === 'xlsx' || ext === 'ods' || ext === 'csv' || ext === 'tsv') {
+    // Each sheet becomes a heading and a table
+    const { readTables, sheetsToMarkdown } = await import('../lib/fileReaders.js');
+    blocks = await parser.tryParseMarkdownToBlocks(sheetsToMarkdown(await readTables(file)));
   } else {
-    throw new Error('StudyPilot can import Word (.docx), Markdown (.md), text (.txt) and web pages (.html).');
+    throw new Error('StudyPilot can import Word (.docx), Excel (.xlsx, .ods, .csv), Markdown (.md), text (.txt) and web pages (.html).');
   }
   // A first heading 1 becomes the page title
   let title = name;

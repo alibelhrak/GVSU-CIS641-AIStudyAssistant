@@ -130,7 +130,7 @@ const takeOldChat = (id) => {
 };
 /** What is saved: pictures are too big to keep, so only their names are */
 const slim = (msgs) => msgs.filter((m) => !m.pending).map((m) => (m.attachments
-  ? { ...m, attachments: m.attachments.map((a) => (a.type === 'image' ? { id: a.id, type: 'name', name: a.name, wasImage: true } : a)) }
+  ? { ...m, attachments: m.attachments.map(({ sheets, ...a }) => (a.type === 'image' ? { id: a.id, type: 'name', name: a.name, wasImage: true } : a)) }
   : m));
 /** A conversation is named after its first question */
 const titleOf = (msgs) => {
@@ -159,14 +159,17 @@ export function Countdown({ text }) {
   return <>{text.replace(/\d+ s/, `${left} s`)}</>;
 }
 
-export function AttachmentChip({ a, onRemove }) {
+export function AttachmentChip({ a, onRemove, action }) {
   return (
-    <div className={`att ${a.type === 'image' ? 'att-img' : ''}`} title={a.name}>
+    <div className={`att ${a.type === 'image' ? 'att-img' : ''} ${action ? 'has-action' : ''}`} title={a.name}>
       {a.type === 'image'
         ? <img src={a.dataUrl} alt={a.name} />
         : <span className="att-icon"><Icon name={a.wasImage ? 'image' : 'file'} size={16} /></span>}
       {a.type !== 'image' && (
         <span className="att-text"><b className="ellipsis">{a.name}</b><span>{a.info || (a.wasImage ? 'Picture' : 'File')}</span></span>
+      )}
+      {action && (
+        <button type="button" className="att-act" onClick={action.run} title={action.label}><Icon name={action.icon || 'plus'} size={13} />{action.label}</button>
       )}
       {onRemove && (
         <button type="button" className="att-x" onClick={onRemove} aria-label={`Remove ${a.name}`}><Icon name="close" size={12} /></button>

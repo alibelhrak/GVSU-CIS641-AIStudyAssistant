@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, getToken } from '../lib/api.js';
 import { markdown, readFile, AttachmentChip, MAX_FILES, Countdown } from './Chat.jsx';
+import { sheetsToMarkdown } from '../lib/fileReaders.js';
 import { Icon } from '../icons.jsx';
 import { useResizable } from '../lib/resize.jsx';
 
@@ -112,6 +113,14 @@ function Changes({ m, onUndo, onShow }) {
   );
 }
 
+/**
+ * "Insert this table as it is": copying a table is done here, exactly, without the AI.
+ * (Copying a big table through the AI is slow, can change numbers, and can run out of room.)
+ */
+const COPY_WORDS = /\b(insert|add|put|paste|copy|place|import|bring|include|ajoute|insère|insérer|añade|inserta|pega|أضف|أدرج|插入|添加|जोड़)/i;
+const AI_WORDS = /\b(summar|explain|analy[sz]|chart|graph|plot|average|mean|calculat|compare|translate|clean|sort|filter|only|top \d|résum|expli|resum|anali)/i;
+export const wantsTableCopy = (text) => COPY_WORDS.test(text) && !AI_WORDS.test(text);
+
 export function NotesChat({ note, getEditor, onClose, notify, onChanged }) {
   // drag the panel's left edge to make it wider or narrower (remembered on this device)
   const size = useResizable('sa-nai-w', { initial: 400, min: 300, max: 760, edge: 'start' });
@@ -148,10 +157,47 @@ export function NotesChat({ note, getEditor, onClose, notify, onChanged }) {
     return editor.document.map((b) => ({ id: b.id, md: editor.blocksToMarkdownLossy([b]).trim() }));
   };
 
+  /** Inserts a spreadsheet's sheets as tables at the end of the page. Returns { ids, snapshot, label }. */
+  const insertSheets = (a) => {
+    const editor = getEditor();
+    if (!editor || !a?.sheets?.length) return null;
+    const snapshot = JSON.parse(JSON.stringify(editor.document));
+    const md = sheetsToMarkdown(a.sheets);
+    const ids = applyOp(editor, { type: 'insert', after: 'END', markdown: md }, new Map());
+    flash(ids);
+    onChanged?.();
+    const n = a.sheets.filter((sh) => sh.rows.length).length;
+    return { ids, snapshot, md, label: `Inserted ${n} table${n === 1 ? '' : 's'} from ${a.name}` };
+  };
+
+  /** "Insert as table" on a file chip */
+  const insertFromChip = (a) => {
+    const done = insertSheets(a);
+    if (!done) return;
+    setMessages((ms) => [...ms, { role: 'assistant', content: `${done.label}, exactly as in the file, at the end of the page.`,
+      steps: [done.label], edits: [{ label: done.label, after: '', ids: done.ids }], snapshot: done.snapshot }]);
+  };
+
   const send = async (textArg) => {
     const text = (textArg ?? input).trim();
     if ((!text && !drafts.length) || busy) return;
     const editor = getEditor();
+
+    // Copy a spreadsheet into the page exactly, without the AI
+    if (editor && wantsTableCopy(text)) {
+      const source = drafts.find((a) => a.sheets?.length)
+        || [...live.current].reverse().find((m) => m.role === 'user' && m.attachments?.some((a) => a.sheets?.length))?.attachments.find((a) => a.sheets?.length);
+      if (source) {
+        const user = { role: 'user', content: text, attachments: drafts, page: usePage ? note.title || 'Untitled' : '' };
+        const done = insertSheets(source);
+        if (done) {
+          setMessages([...live.current, user, { role: 'assistant', content: `${done.label}, exactly as in the file, at the end of the page.`,
+            steps: [done.label], edits: [{ label: done.label, after: '', ids: done.ids }], snapshot: done.snapshot }]);
+          setInput(''); setDrafts([]);
+          return;
+        }
+      }
+    }
     const user = { role: 'user', content: text, attachments: drafts, page: usePage ? note.title || 'Untitled' : '' };
     const history = [...live.current, user];
     setMessages([...history, { role: 'assistant', content: '', steps: [], edits: [], pending: true }]);
@@ -166,7 +212,7 @@ export function NotesChat({ note, getEditor, onClose, notify, onChanged }) {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}`, 'X-Lang': document.documentElement.lang || 'en' },
         body: JSON.stringify({
           title: note.title, blocks: pageBlocks(),
-          messages: history.map((m) => ({ role: m.role, content: m.content, attachments: m.role === 'user' ? m.attachments : undefined })),
+          messages: history.map((m) => ({ role: m.role, content: m.content, attachments: m.role === 'user' ? m.attachments?.map(({ sheets, ...a }) => a) : undefined })),
         }),
       });
       if (!res.ok || !res.body) {
@@ -293,7 +339,7 @@ export function NotesChat({ note, getEditor, onClose, notify, onChanged }) {
             {(m.attachments?.length > 0 || m.page) && (
               <div className="nai-user-files">
                 {m.page && <span className="nai-chip small"><Icon name="file" size={12} />{m.page}</span>}
-                {m.attachments?.map((a) => <AttachmentChip key={a.id} a={a} />)}
+                {m.attachments?.map((a) => <AttachmentChip key={a.id} a={a} action={a.sheets?.length ? { label: 'Insert as table', icon: 'plus', run: () => insertFromChip(a) } : null} />)}
               </div>
             )}
             {m.content && <div className="nai-bubble">{m.content}</div>}
@@ -340,7 +386,8 @@ export function NotesChat({ note, getEditor, onClose, notify, onChanged }) {
             title={usePage ? 'The AI can read and edit this page. Click to leave it out.' : 'Click to let the AI read and edit this page'}>
             <Icon name="file" size={13} /><span className="ellipsis">{note.icon} {note.title || 'Untitled'}</span>
           </button>
-          {drafts.map((a) => <AttachmentChip key={a.id} a={a} onRemove={() => setDrafts((d) => d.filter((x) => x.id !== a.id))} />)}
+          {drafts.map((a) => <AttachmentChip key={a.id} a={a} onRemove={() => setDrafts((d) => d.filter((x) => x.id !== a.id))}
+            action={a.sheets?.length ? { label: 'Insert as table', icon: 'plus', run: () => insertFromChip(a) } : null} />)}
         </div>
         <textarea ref={boxRef} rows={1} value={input} placeholder="Do anything with AI…" aria-label="Message Notes AI"
           onChange={(e) => { setInput(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 180)}px`; }}

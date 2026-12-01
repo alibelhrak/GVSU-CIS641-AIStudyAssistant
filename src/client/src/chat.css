@@ -233,3 +233,9 @@
 .history .notes-resize:focus-visible{outline:none}
 [dir="rtl"] .history .notes-resize{right:auto;left:-4px}
 @media (max-width:900px){.history .notes-resize{display:none}}
+
+/* "Insert as table" on a spreadsheet chip */
+.att.has-action{display:grid;grid-template-columns:auto minmax(0,1fr);row-gap:8px}
+.att-act{grid-column:1 / -1;justify-self:start;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:7px;border:1px solid var(--line);background:var(--surface);
+  color:var(--accent);font:inherit;font-size:.74rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.att-act:hover{background:var(--accent-soft)}

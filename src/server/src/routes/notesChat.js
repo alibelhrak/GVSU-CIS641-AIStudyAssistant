@@ -34,6 +34,7 @@ Rules:
 - Only change the page when the student asks you to write, add, fix, format, translate, reorganize or remove something.
   For questions, just answer in the chat.
 - Prefer small, precise edits to the blocks that need them. Keep everything else as it is.
+- Big tables: insert them in parts, one insert_blocks call per table or about 40 rows, so no call gets too long.
 - Write Markdown: # headings, - bullets, 1. lists, - [ ] to-dos, **bold**, tables, > quotes, \`\`\` code.
 - Code goes in a fenced block with its language after the backticks (\`\`\`python, \`\`\`java, \`\`\`sql ...) so it is highlighted.
   For math use plain text (x^2, sqrt(x), sum over i) because the editor has no equation blocks.
@@ -101,7 +102,8 @@ export default async function notesChat(req, res) {
     }
     res.write(`${JSON.stringify(obj)}\n`);
   };
-  const fail = (status, message) => { if (!started) throw new HttpError(status, message); send({ t: 'error', v: message }); };
+  let explained = false;   // a message about a problem was already sent
+  const fail = (status, message) => { if (!started) throw new HttpError(status, message); explained = true; send({ t: 'error', v: message }); };
 
   async function ask(withTools) {
     let upstream;
@@ -169,6 +171,8 @@ export default async function notesChat(req, res) {
     let wroteText = false;
     let garbled = false;
     let edits = 0;
+    let streamError = '';
+    let lastFinish = '';
     for (let round = 0; round < 6 && !garbled; round += 1) {
       const upstream = await ask(true);
       if (!upstream) break;
@@ -199,7 +203,12 @@ export default async function notesChat(req, res) {
           const data = line.trim().startsWith('data:') ? line.trim().slice(5).trim() : '';
           if (!data || data === '[DONE]') continue;
           let delta;
-          try { const ch = JSON.parse(data).choices?.[0]; delta = ch?.delta; if (ch?.finish_reason) finish = ch.finish_reason; } catch { continue; }
+          try {
+            const obj = JSON.parse(data);
+            // The AI service can report a failure inside the stream (for example a tool call it could not finish)
+            if (obj.error) { streamError = obj.error.message || obj.error.code || 'error'; continue; }
+            const ch = obj.choices?.[0]; delta = ch?.delta; if (ch?.finish_reason) finish = ch.finish_reason;
+          } catch { continue; }
           if (delta?.content) emit(visible(delta.content));
           for (const tc of delta?.tool_calls || []) {
             const c = (calls[tc.index ?? calls.length] ||= { id: '', name: '', args: '' });
@@ -210,11 +219,13 @@ export default async function notesChat(req, res) {
         }
       }
       emit(visible.flush());
+      lastFinish = finish;
       if (garbled) break;
       const todo = calls.filter((c) => c?.name).slice(0, 40);
       if (!todo.length) break;
       // The answer hit the length limit: its changes may be cut off half-way, so none of them is applied
       if (finish === 'length') {
+        explained = true;
         send({ t: 'text', v: `${wroteText ? '\n\n' : ''}_The change was too long to finish, so I did not apply it. Ask for one section at a time (for example "clean up the first table")._` });
         break;
       }
@@ -227,7 +238,13 @@ export default async function notesChat(req, res) {
       }
     }
     if (garbled) send({ t: 'text', v: edits ? `Done. I made ${edits} change${edits > 1 ? 's' : ''} to the page (see the steps above).` : '_The answer came out garbled, so I stopped it. Please try again._' });
-    if (!started && !controller.signal.aborted) send({ t: 'text', v: '_The AI gave an empty answer. Please try again._' });
+    if (streamError) console.warn('Notes chat: the AI stopped with an error:', String(streamError).slice(0, 300));
+    if (!wroteText && !edits && !garbled && !explained && !controller.signal.aborted) {
+      console.warn('Notes chat: empty answer', { finish: lastFinish, error: String(streamError).slice(0, 120) });
+      send({ t: 'text', v: streamError || lastFinish === 'length'
+        ? '_This was too much for the AI to write at once, so it stopped. Ask for one part at a time. To copy a table from an Excel or CSV file exactly, use **Insert as table** on the file._'
+        : '_The AI gave an empty answer. Please try again._' });
+    }
   } catch (err) {
     if (err instanceof HttpError) throw err;
     if (err.name !== 'AbortError') { console.warn('Notes chat: stream stopped:', err.message); fail(502, 'The answer was cut off. Please try again.'); }

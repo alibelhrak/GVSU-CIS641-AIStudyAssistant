@@ -134,48 +134,136 @@ async function slidesText(file) {
 /** "B12" → column index 1 */
 const colOf = (ref) => [...(/^[A-Z]+/.exec(ref || '')?.[0] || 'A')].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
 
-async function sheetsText(file) {
+// Tables kept whole for "Insert as table" (the AI only gets the first MAX_TEXT characters)
+export const MAX_TABLE_ROWS = 3000;
+export const MAX_TABLE_COLS = 60;
+
+/** Excel's built-in date formats, and custom formats that show a day, month or year */
+const DATE_FORMATS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46, 47]);
+const isDateFormat = (code) => /[dmy]/i.test(String(code || '').replace(/"[^"]*"|\[[^\]]*\]/g, ''));
+/** Excel serial day → "YYYY-MM-DD" (with the time when there is one) */
+function excelDate(serial) {
+  const ms = Math.round((Number(serial) - 25569) * 864e5);
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return String(serial);
+  const day = d.toISOString().slice(0, 10);
+  const time = d.toISOString().slice(11, 16);
+  return time === '00:00' ? day : `${day} ${time}`;
+}
+/** 0.30000000000000004 → 0.3, the way Excel shows it */
+const cleanNumber = (v) => (/^-?\d+\.\d{8,}$/.test(v) ? String(Number(Number(v).toPrecision(12))) : v);
+
+/** Every sheet of an Excel file as rows of cells: [{ name, rows: string[][] }] */
+async function readXlsx(file) {
   const zip = await loadZip(file);
-  const shared = zip.file('xl/sharedStrings.xml')
-    ? all(xml(await zip.file('xl/sharedStrings.xml').async('string')), 'si').map((si) => all(si, 't').map((t) => t.textContent).join(''))
-    : [];
+  const text = async (name) => (zip.file(name) ? zip.file(name).async('string') : '');
+  const sharedXml = await text('xl/sharedStrings.xml');
+  const shared = sharedXml ? all(xml(sharedXml), 'si').map((si) => all(si, 't').map((t) => t.textContent).join('')) : [];
+  // Which cell styles are dates
+  const dateStyle = [];
+  const stylesXml = await text('xl/styles.xml');
+  if (stylesXml) {
+    const st = xml(stylesXml);
+    const custom = {};
+    all(st, 'numFmt').forEach((f) => { custom[f.getAttribute('numFmtId')] = f.getAttribute('formatCode'); });
+    const xfs = all(st, 'cellXfs')[0];
+    if (xfs) all(xfs, 'xf').forEach((xf, i) => {
+      const id = Number(xf.getAttribute('numFmtId') || 0);
+      dateStyle[i] = DATE_FORMATS.has(id) || (id >= 164 && isDateFormat(custom[id]));
+    });
+  }
   // Sheet names come from the workbook, in tab order
-  const wb = zip.file('xl/workbook.xml') ? xml(await zip.file('xl/workbook.xml').async('string')) : null;
-  const rels = zip.file('xl/_rels/workbook.xml.rels') ? xml(await zip.file('xl/_rels/workbook.xml.rels').async('string')) : null;
+  const wbXml = await text('xl/workbook.xml');
+  const relsXml = await text('xl/_rels/workbook.xml.rels');
   const target = {};
-  if (rels) all(rels, 'Relationship').forEach((r) => { target[r.getAttribute('Id')] = r.getAttribute('Target'); });
-  let sheets = wb ? all(wb, 'sheet').map((s) => {
-    const rid = s.getAttribute('r:id') || [...s.attributes].find((a) => a.localName === 'id')?.value;
+  if (relsXml) all(xml(relsXml), 'Relationship').forEach((r) => { target[r.getAttribute('Id')] = r.getAttribute('Target'); });
+  let sheets = wbXml ? all(xml(wbXml), 'sheet').map((sh) => {
+    const rid = sh.getAttribute('r:id') || [...sh.attributes].find((x) => x.localName === 'id')?.value;
     const t = (target[rid] || '').replace(/^\/?(xl\/)?/, '');
-    return { name: s.getAttribute('name'), path: t ? `xl/${t}` : '' };
-  }).filter((s) => s.path && zip.file(s.path)) : [];
+    return { name: sh.getAttribute('name'), path: t ? `xl/${t}` : '' };
+  }).filter((sh) => sh.path && zip.file(sh.path)) : [];
   if (!sheets.length) {
     sheets = Object.keys(zip.files).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort(byNumber)
       .map((path, i) => ({ name: `Sheet ${i + 1}`, path }));
   }
-  const parts = [];
-  let length = 0;
-  for (const s of sheets) {
-    if (length > MAX_TEXT) break;
-    const doc = xml(await zip.file(s.path).async('string'));
-    const rows = all(doc, 'row').map((row) => {
+  const out = [];
+  let total = 0;
+  for (const sh of sheets) {
+    if (total >= MAX_TABLE_ROWS) break;
+    const doc = xml(await zip.file(sh.path).async('string'));
+    const rows = [];
+    for (const row of all(doc, 'row')) {
+      if (total >= MAX_TABLE_ROWS) break;
       const cells = [];
       for (const c of all(row, 'c')) {
+        const col = colOf(c.getAttribute('r'));
+        if (col >= MAX_TABLE_COLS) continue;
         const type = c.getAttribute('t');
         const v = all(c, 'v')[0]?.textContent ?? '';
         let value = v;
         if (type === 's') value = shared[Number(v)] ?? '';
         else if (type === 'inlineStr') value = all(c, 't').map((t) => t.textContent).join('');
         else if (type === 'b') value = v === '1' ? 'TRUE' : 'FALSE';
-        cells[colOf(c.getAttribute('r'))] = String(value).replace(/\s+/g, ' ');
+        else if (type === 'e') value = v;
+        else if (v !== '' && dateStyle[Number(c.getAttribute('s') || 0)]) value = excelDate(v);
+        else value = cleanNumber(v);
+        cells[col] = String(value).replace(/\s+/g, ' ').trim();
       }
-      return Array.from(cells, (x) => x ?? '').join('\t');
-    }).filter((r) => r.trim());
-    const block = `[Sheet: ${s.name}]\n${rows.join('\n')}`;
-    length += block.length;
-    parts.push(block);
+      const line = Array.from(cells, (x) => x ?? '');
+      if (line.some((x) => x)) { rows.push(line); total += 1; }
+    }
+    out.push({ name: sh.name || `Sheet ${out.length + 1}`, rows });
   }
-  return { text: tidy(parts.join('\n\n')), info: `Excel · ${plural(sheets.length, 'sheet')}` };
+  return out;
+}
+
+/** Sheets → text for the AI: "[Sheet: name]" then one tab-separated line per row */
+function sheetsToText(sheets) {
+  let text = '';
+  for (const sh of sheets) {
+    if (text.length > MAX_TEXT) break;
+    text += `\n\n[Sheet: ${sh.name}]\n${sh.rows.map((r) => r.join('\t')).join('\n')}`;
+  }
+  return tidy(text);
+}
+
+/** Simple CSV/TSV reader (quotes and doubled quotes, commas or tabs) */
+function parseDelimited(src, sep) {
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < src.length; i += 1) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"' && src[i + 1] === '"') { cell += '"'; i += 1; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"' && !cell) quoted = true;
+    else if (ch === sep) { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && src[i + 1] === '\n') i += 1;
+      row.push(cell); cell = '';
+      if (row.some((x) => x.trim())) rows.push(row.slice(0, MAX_TABLE_COLS).map((x) => x.replace(/\s+/g, ' ').trim()));
+      row = [];
+      if (rows.length >= MAX_TABLE_ROWS) break;
+    } else cell += ch;
+  }
+  row.push(cell);
+  if (row.some((x) => x.trim()) && rows.length < MAX_TABLE_ROWS) rows.push(row.slice(0, MAX_TABLE_COLS).map((x) => x.replace(/\s+/g, ' ').trim()));
+  return rows;
+}
+
+/** Sheets → Markdown tables (one heading and table per sheet), for inserting into a page */
+export function sheetsToMarkdown(sheets, { headings = sheets.length > 1 } = {}) {
+  const esc = (x) => String(x ?? '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
+  return sheets.filter((sh) => sh.rows.length).map((sh) => {
+    const width = Math.max(1, ...sh.rows.map((r) => r.length));
+    const fill = (r) => Array.from({ length: width }, (_, i) => esc(r[i]) || ' ');
+    const [head, ...body] = sh.rows;
+    const lines = [`| ${fill(head).join(' | ')} |`, `| ${Array(width).fill('---').join(' | ')} |`, ...body.map((r) => `| ${fill(r).join(' | ')} |`)];
+    return `${headings ? `### ${sh.name}\n\n` : ''}${lines.join('\n')}`;
+  }).join('\n\n');
 }
 
 async function openDocText(file) {
@@ -184,9 +272,12 @@ async function openDocText(file) {
   const doc = xml(await zip.file('content.xml').async('string'));
   const kind = { odt: 'Document', odp: 'Presentation', ods: 'Spreadsheet' }[ext(file.name)] || 'Document';
   if (kind === 'Spreadsheet') {
-    const parts = all(doc, 'table').map((t) => `[Sheet: ${t.getAttribute('table:name') || ''}]\n${
-      all(t, 'table-row').map((r) => all(r, 'table-cell').map((c) => c.textContent.replace(/\s+/g, ' ')).join('\t')).filter((r) => r.trim()).join('\n')}`);
-    return { text: tidy(parts.join('\n\n')), info: 'OpenDocument spreadsheet' };
+    const sheets = all(doc, 'table').map((t, i) => ({
+      name: t.getAttribute('table:name') || `Sheet ${i + 1}`,
+      rows: all(t, 'table-row').map((r) => all(r, 'table-cell').slice(0, MAX_TABLE_COLS).map((c) => c.textContent.replace(/\s+/g, ' ').trim()))
+        .filter((r) => r.some((x) => x)).slice(0, MAX_TABLE_ROWS),
+    }));
+    return { text: sheetsToText(sheets), info: `OpenDocument · ${plural(sheets.length, 'sheet')}`, sheets };
   }
   if (kind === 'Presentation') {
     const parts = all(doc, 'page').map((pg, i) => {
@@ -281,6 +372,13 @@ async function zipText(file) {
   return { text: text.trim(), info: `ZIP · ${plural(used, 'file')} read of ${names.length}` };
 }
 
+/** Reads a spreadsheet (Excel, OpenDocument, CSV or TSV) as sheets of rows, for importing it as a page */
+export async function readTables(file) {
+  const [att] = await readFile(file);
+  if (!att?.sheets?.length) throw new Error(`${file.name} has no table to import.`);
+  return att.sheets;
+}
+
 // ---------- The one function the chats call ----------
 
 /**
@@ -291,9 +389,9 @@ export async function readFile(file, imagesSoFar = 0) {
   const name = file.name || 'pasted image';
   if (file.size > MAX_FILE_MB * 1048576) throw new Error(`${name} is larger than ${MAX_FILE_MB} MB`);
   const base = () => ({ id: nextId++, name, size: file.size });
-  const asText = (text, info) => {
+  const asText = (text, info, sheets) => {
     if (!text || !text.trim()) throw new Error(`${name} has no text the AI can read.`);
-    return [{ ...base(), type: 'text', text: text.slice(0, MAX_TEXT), info }];
+    return [{ ...base(), type: 'text', text: text.slice(0, MAX_TEXT), info, ...(sheets?.length ? { sheets } : {}) }];
   };
   const e = ext(name);
   const type = file.type || '';
@@ -325,8 +423,11 @@ export async function readFile(file, imagesSoFar = 0) {
   try {
     if (e === 'docx' || e === 'docm' || e === 'dotx') return asText(await wordText(file), 'Word document');
     if (e === 'pptx' || e === 'pptm' || e === 'ppsx' || e === 'potx') { const r = await slidesText(file); return asText(r.text, r.info); }
-    if (e === 'xlsx' || e === 'xlsm' || e === 'xltx') { const r = await sheetsText(file); return asText(r.text, r.info); }
-    if (e === 'odt' || e === 'odp' || e === 'ods') { const r = await openDocText(file); return asText(r.text, r.info); }
+    if (e === 'xlsx' || e === 'xlsm' || e === 'xltx') {
+      const sheets = await readXlsx(file);
+      return asText(sheetsToText(sheets), `Excel · ${plural(sheets.length, 'sheet')}`, sheets);
+    }
+    if (e === 'odt' || e === 'odp' || e === 'ods') { const r = await openDocText(file); return asText(r.text, r.info, r.sheets); }
     if (e === 'epub') { const r = await epubText(file); return asText(r.text, r.info); }
     if (e === 'zip') { const r = await zipText(file); return asText(r.text, r.info); }
   } catch (err) {
@@ -352,6 +453,13 @@ export async function readFile(file, imagesSoFar = 0) {
 
   // Anything else: read it if it's text (code, data, logs, any extension)
   const head = new Uint8Array(await file.slice(0, 8192).arrayBuffer());
-  if (looksLikeText(head)) return asText(await file.text(), fmtSize(file.size));
+  if (looksLikeText(head)) {
+    const text = await file.text();
+    if (e === 'csv' || e === 'tsv') {
+      const sheets = [{ name: name.replace(/\.[^.]+$/, ''), rows: parseDelimited(text, e === 'tsv' ? '\t' : (text.split('\n')[0].includes(';') && !text.split('\n')[0].includes(',') ? ';' : ',')) }];
+      return asText(text, `${e.toUpperCase()} · ${plural(sheets[0].rows.length, 'row')}`, sheets);
+    }
+    return asText(text, fmtSize(file.size));
+  }
   throw new Error(`${name}: this file type can't be read. Try a PDF, Office file, text, code or a picture.`);
 }
