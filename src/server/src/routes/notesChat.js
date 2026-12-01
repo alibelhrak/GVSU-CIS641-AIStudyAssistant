@@ -35,11 +35,23 @@ Rules:
   For questions, just answer in the chat.
 - Prefer small, precise edits to the blocks that need them. Keep everything else as it is.
 - Big tables: insert them in parts, one insert_blocks call per table or about 40 rows, so no call gets too long.
+- TABLES on the page are shown as "(table …)" plus their first rows. To color, bold, align or merge cells, set column
+  widths, make a header row, or change the text of some cells, use edit_table with the table's id. Never rewrite a
+  table with edit_block to style it (Markdown has no colors, and a long table is only partly shown).
+  Rows and columns count from 0; row 0 is the first (header) row. Colors: gray, brown, red, orange, yellow, green,
+  blue, purple, pink, or default to remove a color. When the student asks to "make it look nice" or "color it",
+  choose a clear style yourself: e.g. a blue header row with bold text, light zebra rows (gray), and bold group rows.
 - Write Markdown: # headings, - bullets, 1. lists, - [ ] to-dos, **bold**, tables, > quotes, \`\`\` code.
 - Code goes in a fenced block with its language after the backticks (\`\`\`python, \`\`\`java, \`\`\`sql ...) so it is highlighted.
   For math use plain text (x^2, sqrt(x), sum over i) because the editor has no equation blocks.
 - After changing the page, answer with one or two sentences saying what you changed. Do not repeat the new text.
 - Answer in the student's language. Be accurate; say so when you are not sure.`;
+
+const COLORS = ['default', 'gray', 'brown', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink'];
+const STYLE_PROPS = {
+  background: { type: 'string', enum: COLORS }, text_color: { type: 'string', enum: COLORS },
+  bold: { type: 'boolean' }, align: { type: 'string', enum: ['left', 'center', 'right'] },
+};
 
 const TOOLS = [
   { type: 'function', function: { name: 'edit_block', description: 'Replace one block of the page with new Markdown.',
@@ -48,6 +60,17 @@ const TOOLS = [
     parameters: { type: 'object', properties: { after: { type: 'string', description: 'A block id, "START" or "END"' }, markdown: { type: 'string' } }, required: ['after', 'markdown'] } } },
   { type: 'function', function: { name: 'delete_block', description: 'Remove one block from the page.',
     parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } } },
+  { type: 'function', function: { name: 'edit_table', description: 'Format or change a table: colors, bold, alignment, merged cells, header row, column widths, cell text.',
+    parameters: { type: 'object', properties: {
+      id: { type: 'string', description: 'The table block id' },
+      header_row: { type: 'boolean', description: 'Make row 0 a header row (true) or a normal row (false)' },
+      header: { type: 'object', description: 'Style of row 0', properties: STYLE_PROPS },
+      zebra: { type: 'array', items: { type: 'string', enum: COLORS }, description: 'Background colors repeated over the rows after the header, e.g. ["default","gray"]' },
+      rows: { type: 'array', items: { type: 'object', properties: { row: { type: 'integer' }, ...STYLE_PROPS }, required: ['row'] } },
+      columns: { type: 'array', items: { type: 'object', properties: { col: { type: 'integer' }, width: { type: 'integer', description: 'pixels, 60-600' }, ...STYLE_PROPS }, required: ['col'] } },
+      cells: { type: 'array', items: { type: 'object', properties: { row: { type: 'integer' }, col: { type: 'integer' }, text: { type: 'string' }, ...STYLE_PROPS }, required: ['row', 'col'] } },
+      merge: { type: 'array', items: { type: 'object', properties: { row: { type: 'integer' }, from_col: { type: 'integer' }, to_col: { type: 'integer' } }, required: ['row', 'from_col', 'to_col'] }, description: 'Merge cells across one row' },
+    }, required: ['id'] } } },
   { type: 'function', function: { name: 'replace_page', description: 'Rewrite the whole page with new Markdown.',
     parameters: { type: 'object', properties: { markdown: { type: 'string' } }, required: ['markdown'] } } },
 ];
@@ -63,14 +86,21 @@ export default async function notesChat(req, res) {
     .filter((x) => typeof x?.id === 'string' && /^[\w-]{1,64}$/.test(x.id) && typeof x.md === 'string')
     .slice(0, 400);
   const ids = new Map(blocks.map((x) => [x.id, x.md]));
+  const tables = new Map(blocks.filter((x) => x.table).map((x) => [x.id, { partial: Boolean(x.partial) }]));
   const pageLength = blocks.reduce((n, x) => n + x.md.trim().length, 0);
   let pageText = '';
   let cut = false;
+  let rest = '';
   for (const x of blocks) {
     const line = `[${x.id}] ${x.md.trim() || '(empty)'}\n`;
-    if (pageText.length + line.length > MAX_PAGE) { cut = true; break; }
-    pageText += line;
+    if (!cut && pageText.length + line.length <= MAX_PAGE) { pageText += line; continue; }
+    cut = true;
+    if (x.table) tables.get(x.id).partial = true;   // its rows were not shown
+    // Past the limit: tables and headings still get one line each, so the model can find and format them
+    const first = x.md.trim().split('\n')[0];
+    if ((x.table || /^#{1,3} /.test(first)) && rest.length < 4000) rest += `[${x.id}] ${first.slice(0, 160)}${x.table ? ' (rows not shown)' : ''}\n`;
   }
+  if (rest) pageText += `\nFURTHER DOWN THE PAGE (only headings and tables are listed):\n${rest}`;
 
   const messages = (Array.isArray(b.messages) ? b.messages : [])
     .filter((m) => m?.role === 'user' || m?.role === 'assistant')
@@ -135,8 +165,15 @@ export default async function notesChat(req, res) {
     try { a = JSON.parse(rawArgs || '{}'); } catch { return { ok: false, error: 'The arguments were not valid JSON.' }; }
     const md = typeof a.markdown === 'string' ? a.markdown.slice(0, 30000) : '';
     const known = (id) => ids.has(id);
+    if (name === 'edit_table') {
+      if (!tables.has(a.id)) return { ok: false, error: `No table with id "${a.id}". Use the id of a "(table …)" block.` };
+      const { id, ...spec } = a;
+      send({ t: 'edit', op: { type: 'table', id, spec }, label: 'Formatted the table' });
+      return { ok: true };
+    }
     if (name === 'edit_block') {
       if (!known(a.id)) return { ok: false, error: `No block with id "${a.id}".` };
+      if (tables.get(a.id)?.partial) return { ok: false, error: 'Refused: you only see the first rows of this table, so rewriting it would lose rows. Use edit_table to style it or change cells.' };
       send({ t: 'edit', op: { type: 'edit', id: a.id, markdown: md }, label: `Edited "${short(ids.get(a.id))}"`, before: ids.get(a.id).slice(0, 600) });
       return { ok: true };
     }
@@ -157,7 +194,7 @@ export default async function notesChat(req, res) {
       if (!md.trim()) return { ok: false, error: 'The new page is empty.' };
       // Safety: never let a rewrite lose content. A page the model could not see in full, or a "rewrite" much
       // shorter than the page, would delete the student's work, so it is refused and the model edits blocks instead.
-      if (cut) return { ok: false, error: 'Refused: this page is too long to rewrite at once and you only saw part of it. Use edit_block on the blocks that need changes.' };
+      if (cut || [...tables.values()].some((t) => t.partial)) return { ok: false, error: 'Refused: this page is too long to rewrite at once and you only saw part of it. Use edit_block on the blocks that need changes.' };
       if (pageLength > 600 && md.trim().length < pageLength * 0.6) {
         return { ok: false, error: `Refused: the new page (${md.trim().length} characters) is much shorter than the current one (${pageLength}), so content would be lost. Keep all the content, or use edit_block on the blocks that need changes.` };
       }

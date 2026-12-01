@@ -31,6 +31,73 @@ const keep = (id, msgs) => {
   try { sessionStorage.setItem(storeKey(id), JSON.stringify(slim.slice(-40))); } catch { /* storage full */ }
 };
 
+const TABLE_PREVIEW = 12;   // rows of a table the AI sees
+
+// ---------- Formatting a table (edit_table from the AI) ----------
+const COLORS = new Set(['default', 'gray', 'brown', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink']);
+const asCell = (c) => (Array.isArray(c)
+  ? { type: 'tableCell', props: { backgroundColor: 'default', textColor: 'default', textAlignment: 'left', colspan: 1, rowspan: 1 }, content: c }
+  : { ...c, props: { backgroundColor: 'default', textColor: 'default', textAlignment: 'left', ...c.props }, content: c.content || [] });
+/** Applies { background, text_color, bold, align } to one cell */
+function styleCell(cell, st = {}) {
+  if (COLORS.has(st.background)) cell.props.backgroundColor = st.background;
+  if (COLORS.has(st.text_color)) cell.props.textColor = st.text_color;
+  if (['left', 'center', 'right'].includes(st.align)) cell.props.textAlignment = st.align;
+  if (typeof st.bold === 'boolean') {
+    cell.content = cell.content.map((x) => {
+      if (x.type !== 'text') return x;
+      const { bold, ...rest } = x.styles || {};
+      return { ...x, styles: st.bold ? { ...rest, bold: true } : rest };
+    });
+  }
+}
+/** The index of the cell that covers visual column `col` in a row (cells can span columns) */
+function cellAt(row, col) {
+  let at = 0;
+  for (let i = 0; i < row.cells.length; i += 1) {
+    const span = row.cells[i].props.colspan || 1;
+    if (col < at + span) return i;
+    at += span;
+  }
+  return -1;
+}
+export function formatTable(content, spec = {}) {
+  const t = { ...content, rows: content.rows.map((r) => ({ ...r, cells: r.cells.map(asCell) })) };
+  const width = Math.max(0, ...t.rows.map((r) => r.cells.reduce((n, c) => n + (c.props.colspan || 1), 0)));
+  const each = (fn) => t.rows.forEach((r, ri) => r.cells.forEach((c) => fn(c, ri, r)));
+  if (typeof spec.header_row === 'boolean') t.headerRows = spec.header_row ? 1 : 0;
+  if (Array.isArray(spec.zebra) && spec.zebra.length) each((c, ri) => { if (ri > 0) styleCell(c, { background: spec.zebra[(ri - 1) % spec.zebra.length] }); });
+  for (const col of spec.columns || []) {
+    if (!Number.isInteger(col.col) || col.col < 0 || col.col >= width) continue;
+    t.rows.forEach((r) => { const i = cellAt(r, col.col); if (i >= 0) styleCell(r.cells[i], col); });
+    if (Number.isFinite(col.width)) {
+      const widths = Array.from({ length: width }, (_, i) => t.columnWidths?.[i]);
+      widths[col.col] = Math.max(60, Math.min(600, Math.round(col.width)));
+      t.columnWidths = widths;
+    }
+  }
+  for (const r of spec.rows || []) if (t.rows[r.row]) t.rows[r.row].cells.forEach((c) => styleCell(c, r));
+  if (spec.header && t.rows[0]) t.rows[0].cells.forEach((c) => styleCell(c, spec.header));
+  for (const m of spec.merge || []) {
+    const row = t.rows[m.row];
+    if (!row || !(m.to_col > m.from_col)) continue;
+    const first = cellAt(row, m.from_col);
+    const last = cellAt(row, Math.min(m.to_col, width - 1));
+    if (first < 0 || last <= first) continue;
+    const span = row.cells.slice(first, last + 1).reduce((n, c) => n + (c.props.colspan || 1), 0);
+    const text = row.cells.slice(first, last + 1).flatMap((c, k) => (k && c.content.length ? [{ type: 'text', text: ' ', styles: {} }, ...c.content] : c.content));
+    row.cells.splice(first, last - first + 1, { ...row.cells[first], content: text, props: { ...row.cells[first].props, colspan: span } });
+  }
+  for (const c of spec.cells || []) {
+    const row = t.rows[c.row];
+    const i = row ? cellAt(row, c.col) : -1;
+    if (i < 0) continue;
+    if (typeof c.text === 'string') row.cells[i].content = c.text ? [{ type: 'text', text: c.text.slice(0, 2000), styles: {} }] : [];
+    styleCell(row.cells[i], c);
+  }
+  return t;
+}
+
 /** Turns one change from the AI into editor blocks. Returns the ids of the new blocks. */
 function applyOp(editor, op, idMap) {
   const resolve = (id) => idMap.get(id) || id;
@@ -55,6 +122,12 @@ function applyOp(editor, op, idMap) {
     else if (op.after === 'START') inserted = editor.insertBlocks(blocks, doc[0], 'before');
     else inserted = editor.insertBlocks(blocks, get(op.after) || doc.at(-1), 'after');
     return (inserted || []).map((b) => b.id);
+  }
+  if (op.type === 'table') {
+    const old = get(op.id);
+    if (old?.type !== 'table') return [];
+    editor.updateBlock(old, { content: formatTable(old.content, op.spec) });
+    return [old.id];
   }
   if (op.type === 'delete') {
     const old = get(op.id);
@@ -154,7 +227,18 @@ export function NotesChat({ note, getEditor, onClose, notify, onChanged }) {
   const pageBlocks = () => {
     const editor = getEditor();
     if (!editor || !usePage) return [];
-    return editor.document.map((b) => ({ id: b.id, md: editor.blocksToMarkdownLossy([b]).trim() }));
+    return editor.document.map((b) => {
+      const md = editor.blocksToMarkdownLossy([b]).trim();
+      if (b.type !== 'table') return { id: b.id, md };
+      // A table: its size and its first rows, cells shortened (a page can hold many big tables)
+      const rows = b.content?.rows || [];
+      const cols = Math.max(0, ...rows.map((r) => (r.cells || []).reduce((n, c) => n + (c?.props?.colspan || 1), 0)));
+      const text = (c) => (Array.isArray(c) ? c : c?.content || []).map((x) => x.text || '').join('').replace(/\s+/g, ' ').replace(/\|/g, '/').trim();
+      const short = (t) => (t.length > 40 ? `${t.slice(0, 38)}…` : t);
+      const lines = rows.slice(0, TABLE_PREVIEW).map((r, i) => `${i}: | ${(r.cells || []).map((c) => short(text(c)) + ((c?.props?.colspan || 1) > 1 ? ` (spans ${c.props.colspan})` : '')).join(' | ')} |`);
+      const partial = rows.length > TABLE_PREVIEW;
+      return { id: b.id, md: `(table, ${rows.length} rows × ${cols} columns; row number: cells)\n${lines.join('\n')}${partial ? `\n… rows ${TABLE_PREVIEW}-${rows.length - 1} not shown` : ''}`, table: true, partial };
+    });
   };
 
   /** Inserts a spreadsheet's sheets as tables at the end of the page. Returns { ids, snapshot, label }. */

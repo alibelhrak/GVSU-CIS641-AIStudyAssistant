@@ -258,7 +258,8 @@ select.course-tag{width:auto;min-height:30px;padding:4px 8px;font-size:.8rem;bac
 
 /* Tables */
 .note-page .bn-editor table{border-radius:6px}
-.note-page .bn-editor th{background:var(--surface-2);font-weight:600}
+.note-page .bn-editor th{font-weight:600}
+.note-page .bn-editor th:not([data-background-color]),.note-page .bn-editor th[data-background-color="default"]{background:var(--surface-2)}
 .note-page .bn-editor td,.note-page .bn-editor th{border-color:var(--line) !important;transition:background-color .15s}
 .note-page .bn-editor td:hover{background:var(--hover)}
 
