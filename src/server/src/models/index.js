@@ -347,6 +347,19 @@ export const Notification = model('Notification', new Schema({
   read: { type: Boolean, default: false },
 }, { timestamps: true }).index({ user: 1, createdAt: -1 }));
 
+/**
+ * A file dropped into a note (PDF, slides, audio, any file). Kept in the database, not on disk,
+ * because the server's disk is wiped on every deploy. Pictures stay inside the note itself.
+ */
+export const NoteFile = model('NoteFile', new Schema({
+  user: ref('User'),                                                         // who added it (their storage)
+  note: ref('Note'),                                                         // the page it was added to
+  name: { type: String, required: true, maxlength: 255 },
+  mimeType: { type: String, default: 'application/octet-stream', maxlength: 150 },
+  size: { type: Number, required: true },
+  data: { type: Buffer, required: true },
+}, opts));
+
 /** A comment thread on a piece of text in a note (the text is marked with the thread's id) */
 export const NoteComment = model('NoteComment', new Schema({
   note: ref('Note'),

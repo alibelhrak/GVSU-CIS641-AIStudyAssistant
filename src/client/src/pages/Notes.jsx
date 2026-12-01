@@ -29,6 +29,7 @@ import { api, getToken } from '../lib/api.js';
 import { canRun, runCode } from '../lib/runCode.js';
 import { codeGhostExtension, handleCodeKey, hideGhost, showGhost, suggestionRequest } from '../lib/codeEditing.js';
 import { useData } from '../lib/store.jsx';
+import { makeUploader, goesIntoPage, fileToBlocks, blockTypeFor } from './noteDrop.js';
 import { useTheme } from '../lib/theme.jsx';
 import { useResizable } from '../lib/resize.jsx';
 import { useLive, colorFor } from '../lib/live.js';
@@ -121,22 +122,6 @@ const ago = (d) => {
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   return new Date(d).toLocaleDateString(locale(), { month: 'short', day: 'numeric' });
 };
-
-/** Pictures dropped into a note are made smaller and kept inside the note */
-async function uploadFile(file) {
-  if (!file.type.startsWith('image/')) throw new Error('Only pictures can be added to notes. Put other files in Materials.');
-  if (file.size > 15 * 1048576) throw new Error('That picture is larger than 15 MB');
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL('image/jpeg', 0.85);
-}
 
 /** Editor colors follow the app's theme */
 const EDITOR_THEME = {
@@ -524,7 +509,9 @@ function NoteEditor({ note, dark, onChange, onReady, onAi, onComment, onNewDatab
   const wrap = useRef(null);
   const { prefs: { codeTheme, codeAI } } = useTheme();
   const { user } = useAuth();
+  const { notify } = useData();
   const latest = useRef(null);   // the page as last typed, so switching code theme keeps everything
+  const upload = useMemo(() => makeUploader(note.id), [note.id]);
   useCodeTheme(codeTheme);
 
   // ---- Live co-editing (shared pages): the page comes from the shared room instead ----
@@ -538,7 +525,7 @@ function NoteEditor({ note, dark, onChange, onReady, onAi, onComment, onNewDatab
   const base = {
     schema: SCHEMA,
     extensions: [SyntaxHighlightingExtension({ createHighlighter: () => highlighterFor(codeTheme) }), codeGhostExtension],
-    uploadFile,
+    uploadFile: upload,
     dictionary: DICTIONARY,
   };
   const editor = useCreateBlockNote(live
@@ -717,8 +704,36 @@ function NoteEditor({ note, dark, onChange, onReady, onAi, onComment, onNewDatab
     return found.map((it, k) => ({ it, k })).sort((a, b) => GROUPS.indexOf(a.it.group) - GROUPS.indexOf(b.it.group) || rank(a.it) - rank(b.it) || a.k - b.k).map((x) => x.it);
   };
 
+  /**
+   * Dropping files: spreadsheets, Word, Markdown, text and code go INTO the page as blocks, where they were
+   * dropped. Pictures, PDFs and every other file are left to the editor, which stores them (see noteDrop.js).
+   */
+  const onDropFiles = async (e) => {
+    if (readOnly) return;
+    const files = [...(e.dataTransfer?.files || [])].slice(0, 10);
+    if (!files.length || !files.some(goesIntoPage)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('.bn-block-outer[data-id]');
+    let anchor = (el && editor.getBlock(el.dataset.id)) || editor.document.at(-1);
+    for (const file of files) {
+      try {
+        const blocks = goesIntoPage(file)
+          ? await fileToBlocks(file, editor)
+          : [{ type: blockTypeFor(file), props: { name: file.name, url: await upload(file) } }];
+        if (!blocks.length) continue;
+        const empty = anchor?.type === 'paragraph' && !anchor.content?.length && !anchor.children?.length;
+        const inserted = empty ? editor.replaceBlocks([anchor], blocks).insertedBlocks : editor.insertBlocks(blocks, anchor, 'after');
+        anchor = inserted?.at(-1) || anchor;
+      } catch (err) {
+        notify(err.message || `${file.name} couldn't be added`);
+      }
+    }
+  };
+
   return (
-    <div className="note-editor-wrap" ref={wrap} data-code-theme={codeTheme} style={{ '--code-bg': theme.bg, '--code-fg': theme.fg }}>
+    <div className="note-editor-wrap" ref={wrap} data-code-theme={codeTheme} style={{ '--code-bg': theme.bg, '--code-fg': theme.fg }}
+      onDropCapture={onDropFiles}>
     <CodeTools wrap={wrap} editor={editor} onRun={runBlock} />
     {preview !== null && createPortal(
       <div className="install-overlay" onClick={() => setPreview(null)} role="presentation">

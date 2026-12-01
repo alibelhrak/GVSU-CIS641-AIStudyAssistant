@@ -25,6 +25,7 @@ import linkRoutes from './routes/links.js';
 import searchRoutes from './routes/search.js';
 import notificationRoutes from './routes/notifications.js';
 import reminderRoutes, { publicReminders } from './routes/reminders.js';
+import noteFileRoutes, { publicNoteFiles } from './routes/noteFiles.js';
 
 export function createApp() {
   const app = express();
@@ -36,6 +37,7 @@ export function createApp() {
   app.use('/api/reminders', publicReminders);   // the scheduler and the email unsubscribe link (no login)
   app.use('/api/public', publicRoutes);         // pages shared to the web (no login)
   app.use('/api/zoom', publicZoom);             // Zoom sends students back here after linking, and its webhook (no login)
+  app.use('/api/note-files', publicNoteFiles);  // files in notes, by their signed link (no login)
   app.use('/api/reports', reportRoutes);       // reporting harmful content (login optional), and the moderator's link
 
   // Everything below under /api needs a valid login token
@@ -48,6 +50,7 @@ export function createApp() {
   app.use('/api/recommendations', recommendationRoutes);
   app.use('/api/chat', chatRoutes);
   app.use('/api/conversations', conversationRoutes);
+  app.use('/api/note-files', noteFileRoutes);
   app.use('/api/notes', noteRoutes);
   app.use('/api/folders', folderRoutes);
   app.use('/api/trash', trashRoutes);
