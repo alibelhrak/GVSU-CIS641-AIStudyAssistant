@@ -2,9 +2,7 @@ import { useState } from 'react';
 import { api } from '../lib/api.js';
 import { useData } from '../lib/store.jsx';
 import { addDays, iso, today0 } from '../lib/dates.js';
-import { CourseSelect, TaskRow } from '../components.jsx';
-
-const TYPES = ['Assignment', 'Exam', 'Quiz', 'Project', 'Reading'];
+import { CourseSelect, TaskRow, TASK_TYPES as TYPES } from '../components.jsx';
 // New tasks default to "due in 7 days, medium priority, 4 hours"
 const blank = () => ({ title: '', course: '', type: 'Assignment', dueDate: iso(addDays(today0(), 7)), priority: 'med', hoursNeeded: 4 });
 

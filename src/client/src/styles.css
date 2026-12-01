@@ -286,6 +286,12 @@ input[type=checkbox]:checked::after{transform:rotate(45deg) scale(1)}
 .right{display:flex;gap:6px;align-items:center;justify-content:flex-end}
 .right .btn.ghost{opacity:0;transition:opacity .15s}
 .row:hover .right .btn.ghost,.row .right .btn.ghost:focus-visible{opacity:1}
+.title-btn{all:unset;display:block;cursor:pointer;font-weight:550;overflow-wrap:anywhere;border-radius:4px}
+.title-btn:hover{text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:3px}
+.title-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row-edit{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end;padding:14px;margin:6px -8px;border:1px solid var(--line);border-radius:10px;background:var(--hover)}
+.row-edit .wide{grid-column:1 / -1}
+.row-edit-actions{grid-column:1 / -1;display:flex;gap:8px;justify-content:flex-end}
 .due{font-family:var(--mono);font-size:.76rem;text-align:right;white-space:nowrap;color:var(--muted)}
 .due.crit{color:var(--crit)} .due.warn{color:var(--warn)}
 
