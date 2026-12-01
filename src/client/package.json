@@ -20,6 +20,7 @@
     "@shikijs/langs-precompiled": "4.6.0",
     "@shikijs/themes": "4.6.0",
     "docx": "9.5.1",
+    "jszip": "3.10.2",
     "katex": "0.16.22",
     "mammoth": "1.9.1",
     "pdfjs-dist": "5.7.284",

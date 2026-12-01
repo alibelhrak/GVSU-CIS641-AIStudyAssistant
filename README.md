@@ -50,7 +50,7 @@ Built for **CIS 641 (Software Engineering)** at Grand Valley State University.
 | **Notes AI chat** | An **Ask AI** panel next to every page, like Notion AI: ask about the page, attach files or pictures, or ask it to fix, rewrite or add to the page. Each change is listed as a step, highlighted in the page, and can be undone in one click. Answers have Copy, Add to page, 👍 / 👎 and Undo |
 | **AI recommendations** | Advice on what to study next, with a session plan the student can **accept** (added to the schedule) or **dismiss** |
 | **Ask AI** | Chat with an AI study coach that sees the student's courses, deadlines, hours and notes. It explains, plans and quizzes, and it can **add courses, exams, assignments and study sessions**, and **search, read and write notes**, each change with an **Undo** button |
-| **Files, pictures and voice** | Attach PDFs, notes, code or screenshots to a question; dictate with the microphone; or use **Voice mode** to talk and hear the answers |
+| **Files, pictures and voice** | Attach almost any file to a question: PDFs (scanned ones too), Word, PowerPoint, Excel, OpenDocument, EPUB, RTF, ZIP folders of code, any text or code file, and pictures. Dictate with the microphone, or use **Voice mode** to talk and hear the answers |
 | **Chat history** | Every conversation is saved; go back to any of them or delete them |
 | **Share pages** | **Share** a note page with classmates by email as **Can view** or **Can edit**, with a study group, or on the web with a public **read-only link** (no account needed to read it). Pages shared with you appear under **Shared with me** |
 | **Export, import, duplicate, move** | The **⋯** menu of a page: **Duplicate** (or *Duplicate to my notes* on a page shared with you), **Move to…** another page, and **Export** as **PDF**, **Word (.docx)** or **Markdown**. **Import** (next to *New page*) turns a Word, Markdown, text or HTML file into a page |
@@ -208,7 +208,7 @@ More things you can do in the chat:
 
 | Button | What it does |
 |---|---|
-| 📎 **Attach** (or drag and drop, or paste with Ctrl+V) | Add a PDF, notes, code or a picture to your question, for example *"Add all the exams from this syllabus"* |
+| 📎 **Attach** (or drag and drop, or paste with Ctrl+V) | Add a PDF, a Word, PowerPoint or Excel file, a ZIP of code, any text or code file, or a picture to your question, for example *"Add all the exams from this syllabus"*. Files are read in your browser; scanned PDFs are sent as pictures of their first pages |
 | 🎤 **Dictate** | Speak instead of typing (Chrome and Edge) |
 | **Voice** | A hands-free conversation: you talk, the assistant answers out loud, then listens again |
 | **Copy**, **Read aloud**, **Retry** | Under each answer |

@@ -7,6 +7,7 @@ import { todayIso } from '../lib/dates.js';
 import { useResizable } from '../lib/resize.jsx';
 import { Icon } from '../icons.jsx';
 import { getLang, locale } from '../lib/i18n.jsx';
+import { MAX_FILES, MAX_TEXT, readFile, newAttachmentId } from '../lib/fileReaders.js';
 import '../chat.css';
 
 const SUGGESTIONS = [
@@ -16,12 +17,8 @@ const SUGGESTIONS = [
   { title: 'Quiz me', text: 'Give me 5 quick questions to test what I know about my most urgent exam topic. Ask them one at a time.' },
 ];
 
-// ---------- Limits for attachments (the server checks them again) ----------
-export const MAX_FILES = 5;
-const MAX_IMAGES = 3;
-const MAX_TEXT = 16000;                 // characters of text taken from one message's files
-const MAX_FILE_MB = 20;
-const TEXT_FILE = /\.(txt|md|markdown|csv|tsv|json|xml|html?|css|jsx?|tsx?|py|java|c|cpp|h|hpp|cs|go|rb|php|sql|sh|bat|ya?ml|ini|log|tex|r|swift|kt|ipynb)$/i;
+// ---------- Attachments: read in the browser (lib/fileReaders.js; the server checks the limits again) ----------
+export { MAX_FILES, readFile } from '../lib/fileReaders.js';
 
 // ---------- Tiny, safe Markdown → HTML (escape first, then format): lists, tables, code, quotes ----------
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -76,57 +73,6 @@ export function markdown(src) {
     close();
   });
   return out.join('');
-}
-
-// ---------- Reading attached files in the browser ----------
-const fmtSize = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);
-let nextId = 1;
-
-/** Text from every page of a PDF (the PDF reader is loaded only when it is first needed) */
-async function readPdf(file) {
-  const pdfjs = await import('pdfjs-dist');
-  pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
-  let text = '';
-  for (let p = 1; p <= doc.numPages && text.length < MAX_TEXT; p += 1) {
-    const content = await (await doc.getPage(p)).getTextContent();
-    text += `\n[Page ${p}]\n${content.items.map((it) => (it.str || '') + (it.hasEOL ? '\n' : ' ')).join('')}`;
-  }
-  return { text: text.trim(), pages: doc.numPages };
-}
-
-/** Pictures are made smaller (longest side 1280 px, JPEG) so they upload fast */
-async function shrinkImage(file) {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL('image/jpeg', 0.85);
-}
-
-export async function readFile(file, imagesSoFar) {
-  if (file.size > MAX_FILE_MB * 1048576) throw new Error(`${file.name} is larger than ${MAX_FILE_MB} MB`);
-  const base = { id: nextId++, name: file.name || 'pasted image', size: file.size };
-  if (/^image\/(png|jpe?g|webp|gif)$/.test(file.type)) {
-    if (imagesSoFar >= MAX_IMAGES) throw new Error(`Up to ${MAX_IMAGES} pictures per message`);
-    return { ...base, type: 'image', dataUrl: await shrinkImage(file) };
-  }
-  if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
-    const { text, pages } = await readPdf(file);
-    if (!text) throw new Error(`${file.name} has no text to read (it may be a scanned PDF). Try a screenshot instead.`);
-    return { ...base, type: 'text', text: text.slice(0, MAX_TEXT), info: `PDF · ${pages} page${pages > 1 ? 's' : ''}` };
-  }
-  if (file.type.startsWith('text/') || TEXT_FILE.test(file.name)) {
-    const text = await file.text();
-    return { ...base, type: 'text', text: text.slice(0, MAX_TEXT), info: fmtSize(file.size) };
-  }
-  if (/\.(docx?|pptx?|xlsx?)$/i.test(file.name)) throw new Error(`${file.name}: save Word, PowerPoint and Excel files as PDF first`);
-  throw new Error(`${file.name}: this file type can't be read. Try PDF, text, code or a picture.`);
 }
 
 // ---------- Voice: speech to text (dictation) and text to speech (read aloud) ----------
@@ -250,7 +196,7 @@ export default function Chat() {
   const [loadingConv, setLoadingConv] = useState(() => Boolean(getCurrent(user.id)));
   const [input, setInput] = useState(() => fromNote?.prompt || '');
   const [drafts, setDrafts] = useState(() => (fromNote ? [{
-    id: nextId++, type: 'text', name: fromNote.name || 'Note.md', text: fromNote.text.slice(0, MAX_TEXT), info: 'Note',
+    id: newAttachmentId(), type: 'text', name: fromNote.name || 'Note.md', text: fromNote.text.slice(0, MAX_TEXT), info: 'Note',
   }] : []));                                          // files attached to the message being typed
   const [reading, setReading] = useState(false);      // files are being read
   const [busy, setBusy] = useState(false);
@@ -561,10 +507,10 @@ export default function Chat() {
     for (const file of files) {
       if (count >= MAX_FILES) { notify(`Up to ${MAX_FILES} files per message`); break; }
       try {
-        const a = await readFile(file, images);
+        const added = await readFile(file, images);
         count += 1;
-        if (a.type === 'image') images += 1;
-        setDrafts((d) => [...d, a]);
+        images += added.filter((a) => a.type === 'image').length;
+        setDrafts((d) => [...d, ...added]);
       } catch (err) {
         notify(err.message);
       }
@@ -839,7 +785,6 @@ export default function Chat() {
               {reading ? <span className="spinner" /> : <Icon name="clip" size={18} />}
             </button>
             <input ref={fileRef} type="file" multiple hidden
-              accept="image/*,.pdf,.txt,.md,.csv,.json,.html,.css,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.h,.cs,.go,.rb,.php,.sql,.sh,.yml,.yaml,.xml,.log,.tex,.ipynb"
               onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
             {SpeechRec && (
               <button className={`tool ${listening ? 'rec' : ''}`} type="button" onClick={toggleMic}

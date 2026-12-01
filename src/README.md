@@ -45,7 +45,7 @@ Put these in `src/server/.env` on your computer, or in the **Environment** tab o
 | `CRON_SECRET` | For reminders | Long random text. The scheduler sends it to `POST /api/reminders/run`; put the same value in GitHub (Settings → Secrets → Actions) |
 | `UPLOAD_DIR` | No | Where uploaded files are saved (default `./uploads`) |
 
-Without the AI settings, recommendations use rule-based text and Ask AI is turned off. Without `VISION_MODEL`, Ask AI still reads attached PDFs and text files, but not pictures. Without the email settings, reset emails are printed in the server terminal instead of being sent, which is handy for testing.
+Without the AI settings, recommendations use rule-based text and Ask AI is turned off. Without `VISION_MODEL`, Ask AI still reads attached PDFs, Office files and text files, but not pictures or scanned PDFs. Attached files are read in the browser (`client/src/lib/fileReaders.js`), so only their text, or a picture, is sent. Without the email settings, reset emails are printed in the server terminal instead of being sent, which is handy for testing.
 
 `GET /api/health` shows what is turned on, for example `{"ok":true,"llm":true,"chat":true}`.
 

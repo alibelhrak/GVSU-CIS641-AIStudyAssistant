@@ -246,10 +246,10 @@ export function NotesChat({ note, getEditor, onClose, notify, onChanged }) {
     for (const file of [...list]) {
       if (count >= MAX_FILES) { notify(`Up to ${MAX_FILES} files per message`); break; }
       try {
-        const a = await readFile(file, images);
+        const added = await readFile(file, images);
         count += 1;
-        if (a.type === 'image') images += 1;
-        setDrafts((d) => [...d, a]);
+        images += added.filter((a) => a.type === 'image').length;
+        setDrafts((d) => [...d, ...added]);
       } catch (err) { notify(err.message); }
     }
   };
@@ -353,7 +353,7 @@ export function NotesChat({ note, getEditor, onClose, notify, onChanged }) {
           <button type="button" className="icon-btn" title="Attach files or pictures" aria-label="Attach files" onClick={() => fileRef.current?.click()}>
             <Icon name="plus" size={18} />
           </button>
-          <input ref={fileRef} type="file" multiple hidden accept="image/*,.pdf,.txt,.md,.csv,.json,.py,.js,.java,.c,.cpp,.html,.css"
+          <input ref={fileRef} type="file" multiple hidden
             onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
           <span className="nai-hint">{usePage ? 'Can edit this page' : 'Page left out'}</span>
           {busy ? (
