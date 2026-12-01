@@ -33,8 +33,8 @@ export const goesIntoPage = (file) => TABLES.has(ext(file.name)) || DOCS.has(ext
 export async function fileToBlocks(file, editor) {
   const e = ext(file.name);
   if (TABLES.has(e)) {
-    const { readTables, sheetsToMarkdown } = await import('../lib/fileReaders.js');
-    return editor.tryParseMarkdownToBlocks(sheetsToMarkdown(await readTables(file)));
+    const { readTables, sheetsToBlocks } = await import('../lib/fileReaders.js');
+    return sheetsToBlocks(await readTables(file));
   }
   if (e === 'docx') {
     const mammoth = (await import('mammoth/mammoth.browser.min.js')).default;
@@ -87,4 +87,42 @@ export function blockTypeFor(file) {
   if (file.type.startsWith('video/')) return 'video';
   if (file.type.startsWith('audio/')) return 'audio';
   return 'file';
+}
+
+/**
+ * Puts files into the page after `anchor` (or at the end): content as blocks, other files stored with the page.
+ * An empty line at the anchor is replaced. Returns the number of files added.
+ */
+export async function insertFiles(editor, files, { anchor, upload, notify }) {
+  let at = anchor || editor.document.at(-1);
+  let added = 0;
+  for (const file of files.slice(0, 10)) {
+    try {
+      const blocks = goesIntoPage(file)
+        ? await fileToBlocks(file, editor)
+        : [{ type: blockTypeFor(file), props: { name: file.name, url: await upload(file) } }];
+      if (!blocks.length) continue;
+      const empty = at?.type === 'paragraph' && !at.content?.length && !at.children?.length;
+      const inserted = empty ? editor.replaceBlocks([at], blocks).insertedBlocks : editor.insertBlocks(blocks, at, 'after');
+      at = inserted?.at(-1) || at;
+      added += 1;
+    } catch (err) {
+      notify?.(err.message || `${file.name} couldn't be added`);
+    }
+  }
+  return added;
+}
+
+/** Opens the computer's file picker; resolves with the chosen files (none if cancelled) */
+export function pickFiles() {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    input.style.display = 'none';
+    input.onchange = () => { resolve([...(input.files || [])]); input.remove(); };
+    input.oncancel = () => { resolve([]); input.remove(); };
+    document.body.appendChild(input);
+    input.click();
+  });
 }

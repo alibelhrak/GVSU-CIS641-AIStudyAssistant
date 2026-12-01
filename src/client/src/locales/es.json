@@ -1415,5 +1415,11 @@
 "Waking up the server…": "Despertando el servidor…",
 "After a quiet period this can take up to a minute.": "Tras un periodo de inactividad, esto puede tardar hasta un minuto.",
 "Almost there. Thanks for waiting.": "Ya casi está. Gracias por esperar.",
-"Insert as table": "Insertar como tabla"
+"Insert as table": "Insertar como tabla",
+"Insert a file": "Insertar un archivo",
+"File from your computer": "Archivo de tu computadora",
+"Excel, Word, PDF, code or any file, into this page": "Excel, Word, PDF, código o cualquier archivo, en esta página",
+"Into this page": "En esta página",
+"As a new page": "Como página nueva",
+"Word, Excel, CSV, Markdown, text or HTML": "Word, Excel, CSV, Markdown, texto o HTML"
 }

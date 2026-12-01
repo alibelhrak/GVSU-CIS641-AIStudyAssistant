@@ -192,8 +192,14 @@ async function readXlsx(file) {
     if (total >= MAX_TABLE_ROWS) break;
     const doc = xml(await zip.file(sh.path).async('string'));
     const rows = [];
+    const rowAt = {};   // sheet row number → index in rows
+    let prev = 0;
     for (const row of all(doc, 'row')) {
       if (total >= MAX_TABLE_ROWS) break;
+      // A gap between row numbers is an empty row: it separates tables on the sheet
+      const num = Number(row.getAttribute('r')) || prev + 1;
+      if (num > prev + 1 && rows.length && rows.at(-1).length) rows.push([]);
+      prev = num;
       const cells = [];
       for (const c of all(row, 'c')) {
         const col = colOf(c.getAttribute('r'));
@@ -210,9 +216,15 @@ async function readXlsx(file) {
         cells[col] = String(value).replace(/\s+/g, ' ').trim();
       }
       const line = Array.from(cells, (x) => x ?? '');
-      if (line.some((x) => x)) { rows.push(line); total += 1; }
+      if (line.some((x) => x)) { rowAt[num] = rows.length; rows.push(line); total += 1; } else if (rows.length && rows.at(-1).length) rows.push([]);
     }
-    out.push({ name: sh.name || `Sheet ${out.length + 1}`, rows });
+    while (rows.length && !rows.at(-1).length) rows.pop();
+    // Merged cells across a row ("A5:D5") are kept merged
+    const merges = all(doc, 'mergeCell').map((m) => /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(m.getAttribute('ref') || ''))
+      .filter((m) => m && m[2] === m[4] && rowAt[Number(m[2])] !== undefined)
+      .map((m) => ({ row: rowAt[Number(m[2])], from: colOf(m[1]), to: Math.min(colOf(m[3]), MAX_TABLE_COLS - 1) }))
+      .filter((m) => m.to > m.from);
+    out.push({ name: sh.name || `Sheet ${out.length + 1}`, rows, merges });
   }
   return out;
 }
@@ -222,7 +234,7 @@ function sheetsToText(sheets) {
   let text = '';
   for (const sh of sheets) {
     if (text.length > MAX_TEXT) break;
-    text += `\n\n[Sheet: ${sh.name}]\n${sh.rows.map((r) => r.join('\t')).join('\n')}`;
+    text += `\n\n[Sheet: ${sh.name}]\n${sh.rows.filter((r) => r.length).map((r) => r.join('\t')).join('\n')}`;
   }
   return tidy(text);
 }
@@ -254,16 +266,114 @@ function parseDelimited(src, sep) {
   return rows;
 }
 
-/** Sheets → Markdown tables (one heading and table per sheet), for inserting into a page */
+/**
+ * Sheets → editor blocks, laid out the way the sheet looks (see sheetsToMarkdown), with real tables:
+ * a header row, merged cells kept merged, a group title row merged across the table, and column
+ * widths that fit the text. The tables can then be edited like small spreadsheets.
+ */
+export function sheetsToBlocks(sheets, { headings = sheets.length > 1 } = {}) {
+  const str = (x) => String(x ?? '').trim();
+  const filled = (r) => r.filter((x) => str(x)).length;
+  const lastFilled = (r) => { for (let i = r.length - 1; i >= 0; i -= 1) if (str(r[i])) return i; return -1; };
+  const inline = (t, bold) => (t ? [{ type: 'text', text: t, styles: bold ? { bold: true } : {} }] : []);
+  const cell = (t, { bold = false, colspan = 1 } = {}) => ({
+    type: 'tableCell', content: inline(t, bold),
+    props: { backgroundColor: 'default', textColor: 'default', textAlignment: 'left', colspan, rowspan: 1 },
+  });
+  const blocks = [];
+  for (const sh of sheets) {
+    if (!sh.rows.some((r) => filled(r))) continue;
+    if (headings) blocks.push({ type: 'heading', props: { level: 2 }, content: sh.name });
+    const mergeAt = new Map((sh.merges || []).map((m) => [`${m.row}:${m.from}`, m]));
+    // Split the sheet at its empty rows, remembering each row's place in the sheet
+    const segments = [];
+    let seg = [];
+    sh.rows.forEach((r, i) => {
+      if (filled(r)) seg.push({ r, i });
+      else if (seg.length) { segments.push(seg); seg = []; }
+    });
+    if (seg.length) segments.push(seg);
+    for (const rows of segments) {
+      let k = 0;
+      while (k < rows.length && filled(rows[k].r) <= 1) {
+        const line = rows[k].r.find((x) => str(x));
+        const isTitle = k === 0 && rows.length > 1 && line.length <= 120;
+        blocks.push(isTitle ? { type: 'heading', props: { level: 3 }, content: str(line) } : { type: 'paragraph', content: str(line) });
+        k += 1;
+      }
+      const table = rows.slice(k);
+      if (!table.length) continue;
+      const width = Math.max(1, ...table.map(({ r }) => lastFilled(r) + 1));
+      const tableRows = table.map(({ r, i }, n) => {
+        // A one-cell row inside a table is a group title: bold, across the whole table
+        if (n > 0 && filled(r) === 1 && width > 1) return { cells: [cell(str(r.find((x) => str(x))), { bold: true, colspan: width })] };
+        const cells = [];
+        for (let c = 0; c < width; c += 1) {
+          const m = mergeAt.get(`${i}:${c}`);
+          const span = m ? Math.min(m.to, width - 1) - c + 1 : 1;
+          cells.push(cell(str(r[c]), { colspan: span }));
+          c += span - 1;
+        }
+        return { cells };
+      });
+      // Column widths that fit the text (between 100 and 340 px)
+      const columnWidths = Array.from({ length: width }, (_, c) => {
+        const longest = Math.max(4, ...table.map(({ r }) => Math.min(48, str(r[c]).length)));
+        return Math.max(100, Math.min(340, Math.round(longest * 7.5 + 28)));
+      });
+      blocks.push({ type: 'table', content: { type: 'tableContent', columnWidths, headerRows: 1, rows: tableRows } });
+    }
+  }
+  return blocks;
+}
+
+/**
+ * Sheets → Markdown, laid out the way the sheet looks: a sheet often holds a title, notes, and several
+ * tables separated by empty rows. Lines with one cell become headings and text; rows with several
+ * cells become tables (the first one is the header); a one-cell row inside a table (a group title) is bold.
+ */
 export function sheetsToMarkdown(sheets, { headings = sheets.length > 1 } = {}) {
   const esc = (x) => String(x ?? '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
-  return sheets.filter((sh) => sh.rows.length).map((sh) => {
-    const width = Math.max(1, ...sh.rows.map((r) => r.length));
-    const fill = (r) => Array.from({ length: width }, (_, i) => esc(r[i]) || ' ');
-    const [head, ...body] = sh.rows;
-    const lines = [`| ${fill(head).join(' | ')} |`, `| ${Array(width).fill('---').join(' | ')} |`, ...body.map((r) => `| ${fill(r).join(' | ')} |`)];
-    return `${headings ? `### ${sh.name}\n\n` : ''}${lines.join('\n')}`;
-  }).join('\n\n');
+  const text = (x) => String(x ?? '').replace(/([*_`#>[\]])/g, '\\$1');
+  const filled = (r) => r.filter((x) => String(x ?? '').trim()).length;
+  const lastFilled = (r) => { for (let i = r.length - 1; i >= 0; i -= 1) if (String(r[i] ?? '').trim()) return i; return -1; };
+  const parts = [];
+  for (const sh of sheets) {
+    if (!sh.rows.some((r) => filled(r))) continue;
+    if (headings) parts.push(`## ${text(sh.name)}`);
+    // Split the sheet at its empty rows
+    const segments = [];
+    let seg = [];
+    for (const r of sh.rows) {
+      if (filled(r)) seg.push(r);
+      else if (seg.length) { segments.push(seg); seg = []; }
+    }
+    if (seg.length) segments.push(seg);
+    for (const rows of segments) {
+      let k = 0;
+      // Lines with one cell before the table: a title, then notes
+      while (k < rows.length && filled(rows[k]) <= 1) {
+        const line = rows[k].find((x) => String(x ?? '').trim());
+        const isTitle = k === 0 && rows.length > 1 && line.length <= 120;
+        parts.push(isTitle ? `### ${text(line)}` : text(line));
+        k += 1;
+      }
+      const table = rows.slice(k);
+      if (!table.length) continue;
+      const width = Math.max(1, ...table.map((r) => lastFilled(r) + 1));
+      const cells = (r, bold) => Array.from({ length: width }, (_, i) => {
+        const v = esc(r[i]);
+        return v ? (bold ? `**${v}**` : v) : ' ';
+      });
+      const [head, ...body] = table;
+      parts.push([
+        `| ${cells(head).join(' | ')} |`,
+        `| ${Array(width).fill('---').join(' | ')} |`,
+        ...body.map((r) => `| ${cells(r, filled(r) === 1).join(' | ')} |`),
+      ].join('\n'));
+    }
+  }
+  return parts.join('\n\n');
 }
 
 async function openDocText(file) {

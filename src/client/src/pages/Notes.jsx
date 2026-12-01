@@ -29,7 +29,7 @@ import { api, getToken } from '../lib/api.js';
 import { canRun, runCode } from '../lib/runCode.js';
 import { codeGhostExtension, handleCodeKey, hideGhost, showGhost, suggestionRequest } from '../lib/codeEditing.js';
 import { useData } from '../lib/store.jsx';
-import { makeUploader, goesIntoPage, fileToBlocks, blockTypeFor } from './noteDrop.js';
+import { makeUploader, goesIntoPage, insertFiles, pickFiles } from './noteDrop.js';
 import { useTheme } from '../lib/theme.jsx';
 import { useResizable } from '../lib/resize.jsx';
 import { useLive, colorFor } from '../lib/live.js';
@@ -123,6 +123,9 @@ const ago = (d) => {
   return new Date(d).toLocaleDateString(locale(), { month: 'short', day: 'numeric' });
 };
 
+/** Tables work like small spreadsheets: merge and split cells, color cells and text, header rows and columns */
+const TABLE_TOOLS = { splitCells: true, cellBackgroundColor: true, cellTextColor: true, headers: true };
+
 /** Editor colors follow the app's theme */
 const EDITOR_THEME = {
   colors: {
@@ -164,13 +167,16 @@ const RENAME = { paragraph: 'Text', bullet_list: 'Bulleted list', numbered_list:
 const slashQuery = { text: '' };                     // what was typed after "/", shown at the top of the menu
 const mentionQuery = { text: '' };                   // ... and after "@"
 
-function slashItems(editor, onAi, onNewDatabase) {
+function slashItems(editor, onAi, onNewDatabase, onPickFiles) {
   const blocks = [...getDefaultReactSlashMenuItems(editor)
     .filter((i) => !['heading_5', 'heading_6'].includes(i.key))
     .map((i) => ({
       ...i, badge: undefined, title: (englishEditor && RENAME[i.key]) || i.title, hint: HINT[i.key], aliases: [...(i.aliases || []), i.title, ...(MORE_ALIASES[i.key] || [])],
       group: BASIC.includes(i.key) ? 'Basic blocks' : MEDIA.includes(i.key) ? 'Media' : 'More',
     })), ...extraSlashItems(editor),
+    ...(onPickFiles ? [{ key: 'insert_file', title: 'File from your computer', subtext: 'Excel, Word, PDF, code or any file, into this page',
+      aliases: ['file', 'import', 'upload', 'attach', 'insert', 'excel', 'xlsx', 'csv', 'word', 'docx', 'pdf', 'code', 'spreadsheet'],
+      group: 'Media', icon: <Icon name="upload" size={18} />, onItemClick: () => onPickFiles(editor) }] : []),
     ...(onNewDatabase ? [{ key: 'database', title: 'Database', subtext: 'A table, board or calendar of pages', aliases: ['database', 'db', 'table', 'board', 'kanban', 'calendar', 'tracker', 'gallery'],
       group: 'Advanced', icon: <span className="slash-emoji">🗃️</span>, onItemClick: () => onNewDatabase(editor) }] : [])]
     .sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || ((BASIC.indexOf(a.key) + 1 || 99) - (BASIC.indexOf(b.key) + 1 || 99)));
@@ -527,6 +533,7 @@ function NoteEditor({ note, dark, onChange, onReady, onAi, onComment, onNewDatab
     extensions: [SyntaxHighlightingExtension({ createHighlighter: () => highlighterFor(codeTheme) }), codeGhostExtension],
     uploadFile: upload,
     dictionary: DICTIONARY,
+    tables: TABLE_TOOLS,
   };
   const editor = useCreateBlockNote(live
     // shared page: the content comes from the live room (undo/redo then follow only your own changes)
@@ -697,7 +704,7 @@ function NoteEditor({ note, dark, onChange, onReady, onAi, onComment, onNewDatab
   const getItems = async (query) => {
     slashQuery.text = query;
     const q = query.trim().toLowerCase();
-    const found = filterSuggestionItems(slashItems(editor, onAi, dbRef.current ? (ed) => dbRef.current(ed) : null), query);
+    const found = filterSuggestionItems(slashItems(editor, onAi, dbRef.current ? (ed) => dbRef.current(ed) : null, readOnly ? null : onPickFiles), query);
     if (!q) return found;
     // Within each group, items whose name starts with what was typed come first ("/inline equation" picks Inline equation)
     const rank = (i) => (i.title.toLowerCase() === q ? 0 : i.title.toLowerCase().startsWith(q) ? 1 : 2);
@@ -715,20 +722,14 @@ function NoteEditor({ note, dark, onChange, onReady, onAi, onComment, onNewDatab
     e.preventDefault();
     e.stopPropagation();
     const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('.bn-block-outer[data-id]');
-    let anchor = (el && editor.getBlock(el.dataset.id)) || editor.document.at(-1);
-    for (const file of files) {
-      try {
-        const blocks = goesIntoPage(file)
-          ? await fileToBlocks(file, editor)
-          : [{ type: blockTypeFor(file), props: { name: file.name, url: await upload(file) } }];
-        if (!blocks.length) continue;
-        const empty = anchor?.type === 'paragraph' && !anchor.content?.length && !anchor.children?.length;
-        const inserted = empty ? editor.replaceBlocks([anchor], blocks).insertedBlocks : editor.insertBlocks(blocks, anchor, 'after');
-        anchor = inserted?.at(-1) || anchor;
-      } catch (err) {
-        notify(err.message || `${file.name} couldn't be added`);
-      }
-    }
+    await insertFiles(editor, files, { anchor: el && editor.getBlock(el.dataset.id), upload, notify });
+  };
+
+  /** "/file": choose files from the computer and put them where the cursor is */
+  const onPickFiles = async (ed) => {
+    const anchor = ed.getTextCursorPosition().block;
+    const files = await pickFiles();
+    if (files.length) await insertFiles(ed, files, { anchor, upload, notify });
   };
 
   return (
@@ -1046,6 +1047,7 @@ export function ReadOnlyPage({ note, dark }) {
     extensions: [SyntaxHighlightingExtension({ createHighlighter: () => highlighterFor(codeTheme) })],
     initialContent: note.content?.length ? note.content : undefined,
     dictionary: DICTIONARY,
+    tables: TABLE_TOOLS,
   }, [codeTheme]);
   // a page written by Ask AI that nobody opened yet is still markdown
   useEffect(() => {
@@ -1276,6 +1278,27 @@ export default function Notes() {
       else exportPdf(current);
     } catch (err) { notify(err.message); }
   };
+  // The Import menu: into the open page, or as a new page
+  const [importMenu, setImportMenu] = useState(false);
+  const importRef = useRef(null);
+  useEffect(() => {
+    if (!importMenu) return undefined;
+    const close = (e) => { if (!importRef.current?.contains(e.target)) setImportMenu(false); };
+    const esc = (e) => { if (e.key === 'Escape') setImportMenu(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+  }, [importMenu]);
+
+  /** "Insert a file" under the page: the files go at the end of THIS page */
+  const insertIntoPage = async () => {
+    const files = await pickFiles();
+    const editor = editorRef.current;
+    if (!files.length || !editor || !current) return;
+    const n = await insertFiles(editor, files, { anchor: editor.document.at(-1), upload: makeUploader(current.id), notify });
+    if (n) notify(n === 1 ? `Added ${files[0].name} to this page` : `Added ${n} files to this page`);
+  };
+
   const importPage = async (file) => {
     try {
       notify(t('Importing {name}…', { name: file.name }));
@@ -1610,10 +1633,24 @@ export default function Notes() {
         </div>
         <div className="notes-foot-row">
           <button className="side-link notes-new" type="button" onClick={() => create()}><Icon name="plus" /><span>New page</span></button>
-          <label className="side-link notes-import" title="Import a Word (.docx), Markdown (.md), text or HTML file as a new page">
-            <Icon name="upload" /><span>Import</span>
-            <input type="file" accept={IMPORT_TYPES} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importPage(f); }} />
-          </label>
+          <div className="notes-import-wrap" ref={importRef}>
+            <button className="side-link notes-import" type="button" onClick={() => setImportMenu((v) => !v)} aria-expanded={importMenu} aria-haspopup="menu">
+              <Icon name="upload" /><span>Import</span>
+            </button>
+            {importMenu && (
+              <div className="import-menu" role="menu">
+                {current && !frozen && (
+                  <button type="button" role="menuitem" onClick={() => { setImportMenu(false); insertIntoPage(); }}>
+                    <Icon name="file" size={16} /><span><b>Into this page</b><small>Add a file to “{titleOf(current)}”</small></span>
+                  </button>
+                )}
+                <label role="menuitem">
+                  <Icon name="plus" size={16} /><span><b>As a new page</b><small>Word, Excel, CSV, Markdown, text or HTML</small></span>
+                  <input type="file" accept={IMPORT_TYPES} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; setImportMenu(false); if (f) importPage(f); }} />
+                </label>
+              </div>
+            )}
+          </div>
         </div>
       </aside>
       {panel && <div className="history-scrim" onClick={() => setPanel(false)} aria-hidden="true" />}
@@ -1797,6 +1834,7 @@ export default function Notes() {
                 <div className="add-subs">
                   <button className="add-sub" type="button" onClick={() => create(current.id)}><Icon name="plus" size={14} /> Add a sub-page</button>
                   {owner && <button className="add-sub" type="button" onClick={() => createDb(current.id)}><Icon name="database" size={14} /> {t('Add a database')}</button>}
+                  {!frozen && <button className="add-sub" type="button" onClick={insertIntoPage} title="Excel, Word, PDF, code or any file, added at the end of this page"><Icon name="upload" size={14} /> Insert a file</button>}
                 </div>
               )}
               {ai && editorRef.current && (

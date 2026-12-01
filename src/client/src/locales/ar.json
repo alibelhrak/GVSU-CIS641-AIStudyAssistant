@@ -1423,5 +1423,11 @@
 "Waking up the server…": "جارٍ تشغيل الخادم…",
 "After a quiet period this can take up to a minute.": "بعد فترة من عدم الاستخدام قد يستغرق ذلك حتى دقيقة.",
 "Almost there. Thanks for waiting.": "اقتربنا. شكرًا على الانتظار.",
-"Insert as table": "إدراج كجدول"
+"Insert as table": "إدراج كجدول",
+"Insert a file": "إدراج ملف",
+"File from your computer": "ملف من جهازك",
+"Excel, Word, PDF, code or any file, into this page": "Excel أو Word أو PDF أو كود أو أي ملف، داخل هذه الصفحة",
+"Into this page": "داخل هذه الصفحة",
+"As a new page": "كصفحة جديدة",
+"Word, Excel, CSV, Markdown, text or HTML": "Word أو Excel أو CSV أو Markdown أو نص أو HTML"
 }

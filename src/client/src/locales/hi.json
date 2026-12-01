@@ -1512,5 +1512,11 @@
 "Waking up the server…": "सर्वर चालू हो रहा है…",
 "After a quiet period this can take up to a minute.": "कुछ देर इस्तेमाल न होने के बाद इसमें एक मिनट तक लग सकता है।",
 "Almost there. Thanks for waiting.": "बस थोड़ा और। इंतज़ार के लिए धन्यवाद।",
-"Insert as table": "तालिका के रूप में जोड़ें"
+"Insert as table": "तालिका के रूप में जोड़ें",
+"Insert a file": "फ़ाइल जोड़ें",
+"File from your computer": "आपके कंप्यूटर से फ़ाइल",
+"Excel, Word, PDF, code or any file, into this page": "Excel, Word, PDF, कोड या कोई भी फ़ाइल, इस पेज में",
+"Into this page": "इस पेज में",
+"As a new page": "नए पेज के रूप में",
+"Word, Excel, CSV, Markdown, text or HTML": "Word, Excel, CSV, Markdown, टेक्स्ट या HTML"
 }

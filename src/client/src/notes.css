@@ -1117,3 +1117,21 @@ a.nb-bookmark img{flex:none;width:min(220px,32%);object-fit:cover;border-inline-
 .dbpop .dbmenu-opt input{background:none;box-shadow:none;height:auto;padding:4px 6px;border:1px solid transparent}
 .dbpop .dbmenu-opt input:hover,.dbpop .dbmenu-opt input:focus{border-color:var(--line);background:var(--bg)}
 .dbcell-check input[type=checkbox]{width:16px;height:16px}
+/* "New page" and "Import" share one row with one line above it */
+.notes-foot-row{margin-top:auto;border-top:1px solid var(--line);padding-top:10px}
+.notes-foot-row .notes-new{margin-top:0;border-top:0;padding-top:6px;border-radius:7px;overflow:hidden}
+.notes-foot-row .side-link span{overflow:hidden;text-overflow:ellipsis}
+/* Import: into the open page, or as a new page */
+.notes-import-wrap{position:relative;flex:none}
+.import-menu{position:absolute;bottom:calc(100% + 6px);right:0;z-index:30;width:250px;padding:5px;border:1px solid var(--line);border-radius:10px;
+  background:var(--surface);box-shadow:var(--shadow-lg);display:grid;gap:2px;animation:rise .15s var(--ease) both}
+.import-menu button,.import-menu label{display:flex;gap:10px;align-items:flex-start;width:100%;padding:8px 10px;border:0;border-radius:7px;background:none;
+  color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.import-menu button:hover,.import-menu label:hover{background:var(--hover)}
+.import-menu svg{margin-top:2px;flex:none;color:var(--muted)}
+.import-menu span{display:grid;gap:1px;min-width:0}
+.import-menu b{font-size:.86rem;font-weight:600}
+.import-menu small{font-size:.75rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* A table whose columns all have widths (an imported sheet, or columns you dragged) keeps them and scrolls sideways,
+   like a spreadsheet, instead of squeezing every column into the page */
+.note-page .bn-editor [data-content-type="table"] table[style*=" width:"],.note-page .bn-editor [data-content-type="table"] table[style^="width:"]{width:max-content !important}

@@ -153,8 +153,8 @@ export async function importFile(file, parser) {
     blocks = ext === 'txt' ? text.split(/\r?\n/).map((line) => ({ type: 'paragraph', content: line })) : await parser.tryParseMarkdownToBlocks(text);
   } else if (ext === 'xlsx' || ext === 'ods' || ext === 'csv' || ext === 'tsv') {
     // Each sheet becomes a heading and a table
-    const { readTables, sheetsToMarkdown } = await import('../lib/fileReaders.js');
-    blocks = await parser.tryParseMarkdownToBlocks(sheetsToMarkdown(await readTables(file)));
+    const { readTables, sheetsToBlocks } = await import('../lib/fileReaders.js');
+    blocks = sheetsToBlocks(await readTables(file));
   } else {
     throw new Error('StudyPilot can import Word (.docx), Excel (.xlsx, .ods, .csv), Markdown (.md), text (.txt) and web pages (.html).');
   }

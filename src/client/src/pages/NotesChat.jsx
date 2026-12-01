@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, getToken } from '../lib/api.js';
 import { markdown, readFile, AttachmentChip, MAX_FILES, Countdown } from './Chat.jsx';
-import { sheetsToMarkdown } from '../lib/fileReaders.js';
+import { sheetsToBlocks } from '../lib/fileReaders.js';
 import { Icon } from '../icons.jsx';
 import { useResizable } from '../lib/resize.jsx';
 
@@ -162,12 +162,16 @@ export function NotesChat({ note, getEditor, onClose, notify, onChanged }) {
     const editor = getEditor();
     if (!editor || !a?.sheets?.length) return null;
     const snapshot = JSON.parse(JSON.stringify(editor.document));
-    const md = sheetsToMarkdown(a.sheets);
-    const ids = applyOp(editor, { type: 'insert', after: 'END', markdown: md }, new Map());
+    const blocks = sheetsToBlocks(a.sheets);
+    const doc = editor.document;
+    const last = doc.at(-1);
+    const emptyLast = last?.type === 'paragraph' && !last.content?.length && !last.children?.length;
+    const inserted = emptyLast ? editor.replaceBlocks([last], blocks).insertedBlocks : editor.insertBlocks(blocks, last, 'after');
+    const ids = (inserted || []).map((b) => b.id);
     flash(ids);
     onChanged?.();
     const n = a.sheets.filter((sh) => sh.rows.length).length;
-    return { ids, snapshot, md, label: `Inserted ${n} table${n === 1 ? '' : 's'} from ${a.name}` };
+    return { ids, snapshot, label: `Inserted ${n} table${n === 1 ? '' : 's'} from ${a.name}` };
   };
 
   /** "Insert as table" on a file chip */
