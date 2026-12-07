@@ -24,3 +24,13 @@ Goals for next week (include responsibilities)
 *
 *
 
+
+
+## Our minutes
+
+AIStudyAssistant is a team of one (Ali Belhrak), so each "meeting" is a weekly self check-in: a review of what was done that week, problems found, and goals for the next week. Each check-in has its own file, named `GVSU-CIS641-AIStudyAssistant-YYYY-MM-DD.md`.
+
+| Date | Minutes |
+| --- | --- |
+| December 1, 2026 | [GVSU-CIS641-AIStudyAssistant-2026-12-01](GVSU-CIS641-AIStudyAssistant-2026-12-01.md) |
+| December 7, 2026 | [GVSU-CIS641-AIStudyAssistant-2026-12-07](GVSU-CIS641-AIStudyAssistant-2026-12-07.md) |
