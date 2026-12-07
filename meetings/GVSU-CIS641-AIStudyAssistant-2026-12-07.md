@@ -6,7 +6,7 @@
 
 **Date:** December 7, 2026
 
-**Time:** 12:30pm
+**Time:** 12:30 PM
 
 ## Discussion points
 
@@ -18,6 +18,6 @@
 ## Goals for next week (include responsibilities)
 
 * Ali: pitch StudyPilot at GR DeepTech on December 8 (arrive by 11:00 AM, Room 136E, DeVos Center).
-* Ali: Prepare the CIS 641 final presentation and upload the slides as a PDF.
+* Ali: prepare the CIS 641 final presentation and upload the slides as a PDF.
 * Ali: turn on GitHub Pages, stop tracking `node_modules` in the repository, and submit the repository link on Blackboard before December 11 at 11:59 pm.
 * Ali: write the self-reflection.

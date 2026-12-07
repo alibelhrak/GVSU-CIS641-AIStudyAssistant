@@ -12,7 +12,7 @@ This document is the Software Requirements Specification (SRS) for the AI Study 
    1. The system shall allow a student to add a course with a course code, course name, color, and weekly study goal in hours.
    2. The system shall allow a student to edit a course.
    3. The system shall allow a student to delete a course, which also deletes its tasks, study sessions, and materials.
-   4. The system shall show a list of all of the student's courses.
+   4. The system shall show a list of all the student's courses.
 3. Task and Deadline Management
    1. The system shall allow a student to add a task to a course, such as an assignment, exam, quiz, project, or reading.
    2. The system shall allow a student to set a due date for each task.

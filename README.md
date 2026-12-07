@@ -282,7 +282,7 @@ Deleting never loses your work right away. When you delete a course, task, study
 
 **Edit together, live.** When a page is shared, everyone who has it open sees the others' changes as they are typed, each with a colored cursor and name. The faces of the people on the page show next to the Share button.
 
-**Study groups.** Click **Study groups** in the sidebar, then **New group**. Invite classmates by email under **Members**. Each one gets an invitation by email and in their 🔔 Inbox, and joins only when they click **Accept** (or says no with **Decline**). Until then they show as **Invited** and see nothing of the group; you can cancel the invitation with ×. Invitations also wait at the top of the Study groups page. Each group has:
+**Study groups.** Click **Study groups** in the sidebar, then **New group**. Invite classmates by email under **Members**. Each one gets an invitation by email and in their 🔔 Inbox, and joins only when they click **Accept** (or says no with **Decline**). Until then, they show as **Invited** and see nothing of the group; you can cancel the invitation with ×. Invitations also wait at the top of the Study groups page. Each group has:
 
 - a **group chat**,
 - **deadlines** for the whole team; **Add to my assignments** copies one into your own Assignments under the course you choose,
@@ -303,7 +303,7 @@ Deleting never loses your work right away. When you delete a course, task, study
 
 <p align="center"><img src="docs/screenshots/notes-collab.png" alt="A shared study guide with a classmate on the page and a comment thread on highlighted words" width="900" /></p>
 
-**Suggest edits to a page you can only view.** Click **Suggest edits** at the top of the page. A green bar shows that you are changing your own copy; change what you want, add a note and click **Send suggestion**. The owner gets a notification, opens **1 suggestion**, sees exactly what you changed and accepts or rejects it. Until then you can withdraw it under **Your suggestions**.
+**Suggest edits to a page you can only view.** Click **Suggest edits** at the top of the page. A green bar shows that you are changing your own copy; change what you want, add a note and click **Send suggestion**. The owner gets a notification, opens **1 suggestion**, sees exactly what you changed and accepts or rejects it. Until then, you can withdraw it under **Your suggestions**.
 
 <p align="center"><img src="docs/screenshots/suggested-edits.png" alt="Reviewing a suggested edit: the removed line in red, the new line in green, with Accept and Reject" width="900" /></p>
 
@@ -341,7 +341,7 @@ The **Ask AI** chat sends the model a short summary of the student's own data (c
 
 **AI in the notes** sends the page (as Markdown), the selected text and the chosen action to the server, which asks the model for Markdown only and streams it back. The editor shows it as a preview and turns it into real blocks only when the student clicks Insert or Replace.
 
-The **Notes AI panel** sends the page as a list of blocks, each with its id, plus the conversation and any attached files. The model answers, or changes the page with four tools: edit a block, insert blocks, delete a block, or rewrite the page. The server checks every change (the block must exist on that page) and streams it to the browser, which applies it to the editor right away, highlights it, and keeps a copy of the page from before the answer so **Undo** restores it exactly. Thumbs up / down are saved so the team can see which answers help.
+The **Notes AI panel** sends the page as a list of blocks, each with its ID, plus the conversation and any attached files. The model answers, or changes the page with four tools: edit a block, insert blocks, delete a block, or rewrite the page. The server checks every change (the block must exist on that page) and streams it to the browser, which applies it to the editor right away, highlights it, and keeps a copy of the page from before the answer, so **Undo** restores it exactly. Thumbs up / down are saved, so the team can see which answers help.
 
 Any OpenAI-compatible model works: [Groq](https://console.groq.com) (free, used online), OpenAI, or a local model through [Ollama](https://ollama.com). Without a model, the app still works and uses rule-based text; only the chat is turned off.
 

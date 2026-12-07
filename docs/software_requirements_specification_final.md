@@ -17,7 +17,7 @@
 
 # Overview
 
-This document is the final Software Requirements Specification (SRS) for StudyPilot, a web application that helps university students keep their courses, deadlines, study schedule, materials and notes in one place, and that uses AI to recommend what to study next, to answer questions about their own work and to help them write notes. It updates the [midterm SRS](software_requirements_specification.md) so that the requirements match the finished product, adds a change management plan for bringing StudyPilot into an organization, links every requirement to the design artifacts that realize it, and links to all of the project's artifacts.
+This document is the final Software Requirements Specification (SRS) for StudyPilot, a web application that helps university students keep their courses, deadlines, study schedule, materials and notes in one place, and that uses AI to recommend what to study next, to answer questions about their own work and to help them write notes. It updates the [midterm SRS](software_requirements_specification.md) so that the requirements match the finished product, adds a change management plan for bringing StudyPilot into an organization, links every requirement to the design artifacts that realize it, and links to all the project's artifacts.
 
 # Software Requirements
 
@@ -206,7 +206,7 @@ How the AI features stay correct, explainable and under the student's control.
 | NFR20 | All hours, dates and rankings in recommendations shall be computed by rules; the AI model shall only write the wording and shall not change any number. |
 | NFR21 | If the AI model is turned off, does not answer within 30 seconds or returns an invalid answer, the system shall use rule-based recommendation text and keep working. |
 | NFR22 | Every recommendation shall state the numbers it is based on, so that the student can check it. |
-| NFR23 | The server shall check every change requested by an AI model (the course or page exists, the values are valid and the student is allowed to change it) before saving it. |
+| NFR23 | The server shall check every change requested by an AI model (the course or page exists, the values are valid, and the student is allowed to change it) before saving it. |
 | NFR24 | No AI change to a page shall be saved without being shown to the student as a preview or as a highlighted change that can be undone. |
 | NFR25 | The system shall work with any OpenAI-compatible AI service, chosen by changing environment variables and without changing code. |
 

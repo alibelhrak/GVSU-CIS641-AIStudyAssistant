@@ -8,4 +8,4 @@ This state machine diagram shows the states of a recommendation. A recommendatio
 | --- | --- |
 | Pending | The recommendation is shown and waits for the student. |
 | Accepted | The student accepted it and the study sessions were added to the schedule. |
-| Dismissed | The student dismissed it and it is not shown anymore. |
+| Dismissed | The student dismissed it, and it is not shown anymore. |

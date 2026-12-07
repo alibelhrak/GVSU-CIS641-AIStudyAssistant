@@ -10,7 +10,7 @@ I did this project alone, so I took every role: project manager, systems analyst
 
 I'm proud that the project became a real product and not just a class prototype. StudyPilot is live on the web, it's published in the Microsoft Store, and it was picked as one of five finalists for the GR DeepTech pitch competition.
 
-The design idea from my proposal held up until the end: the rules calculate every hour and date, and the AI only writes the explanation. I later used the same idea for every AI feature, so the server checks each change the AI makes and the student can always undo it. I think that was the best design decision I made in this project.
+The design idea from my proposal held up until the end: the rules calculate every hour and date, and the AI only writes the explanation. I later used the same idea for every AI feature, so the server checks each change the AI makes, and the student can always undo it. I think that was the best design decision I made in this project.
 
 ## What was hard
 
