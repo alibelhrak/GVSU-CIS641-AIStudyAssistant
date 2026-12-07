@@ -1,0 +1,53 @@
+@startuml
+title AD4 Share a page and edit it together
+skinparam shadowing false
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ActivityBackgroundColor #EAF2FC
+skinparam ActivityBorderColor #1F6FD1
+skinparam ActivityDiamondBackgroundColor #FFF4D6
+skinparam ActivityDiamondBorderColor #E8A33A
+skinparam SwimlaneTitleFontStyle bold
+skinparam ArrowColor #4A5568
+|Owner|
+start
+:Open a note page and click Share;
+:Enter a classmate's email and choose Can view or Can edit;
+|StudyPilot|
+if (The classmate has a StudyPilot account?) then (no)
+  :Show "No account with this email";
+  stop
+else (yes)
+endif
+:Save the share;
+:Add an Inbox item and send an email;
+|Classmate|
+:Open the page from Shared with me;
+if (Can edit?) then (yes)
+  fork
+    :Type in the page;
+  fork again
+    |Owner|
+    :Type in the page;
+  end fork
+  |StudyPilot|
+  :Merge both changes live and show\neach person's cursor and name;
+  :Save the page and a history version\nat most every 15 minutes;
+else (Can view)
+  |Classmate|
+  :Click Suggest edits and change a copy;
+  |StudyPilot|
+  :Show the owner the changes line by line;
+  |Owner|
+  if (Accept?) then (yes)
+    |StudyPilot|
+    :Apply the changes\n(the old version stays in Page history);
+  else (reject)
+    |StudyPilot|
+    :Discard the suggestion;
+  endif
+endif
+|Owner|
+stop
+@enduml

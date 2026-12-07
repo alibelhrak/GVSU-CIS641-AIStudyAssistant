@@ -1,0 +1,46 @@
+@startuml
+title AD2 Get and accept a study recommendation
+skinparam shadowing false
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ActivityBackgroundColor #EAF2FC
+skinparam ActivityBorderColor #1F6FD1
+skinparam ActivityDiamondBackgroundColor #FFF4D6
+skinparam ActivityDiamondBorderColor #E8A33A
+skinparam SwimlaneTitleFontStyle bold
+skinparam ArrowColor #4A5568
+|Student|
+start
+:Open the Dashboard;
+|StudyPilot|
+:Load open tasks due in the next 14 days,\nfinished and planned study hours;
+:For each task: gap = hours needed\n- hours studied - hours planned;
+if (Any gap of 45 minutes or more?) then (no)
+  :Show "You are on track";
+  stop
+else (yes)
+endif
+:Rank by gap x priority x task type x urgency;
+:Keep the top 3 and build a plan\n(sessions of at most 2 hours before the deadline);
+|AI model|
+if (AI model on and answers within 30 seconds?) then (yes)
+  :Write the message and the reason\nfrom the numbers only;
+else (no)
+  |StudyPilot|
+  :Use rule-based text;
+endif
+|StudyPilot|
+:Show each recommendation with its reason and plan;
+|Student|
+if (Decision?) then (accept)
+  |StudyPilot|
+  :Add the planned sessions to the Study Schedule;
+  :Mark the recommendation Accepted;
+else (dismiss)
+  |StudyPilot|
+  :Hide it and mark it Dismissed;
+endif
+|Student|
+stop
+@enduml

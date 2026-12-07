@@ -1,0 +1,56 @@
+@startuml
+title StudyPilot use cases: notes and working together
+left to right direction
+skinparam shadowing false
+skinparam dpi 170
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor #EAF2FC
+  BorderColor #1F6FD1
+}
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #14213D
+}
+skinparam rectangle {
+  BorderColor #14213D
+  FontSize 16
+}
+skinparam ArrowColor #4A5568
+skinparam nodesep 25
+skinparam ranksep 90
+
+actor "Student" as Student
+actor "Classmate" as Classmate
+actor "Moderator" as Moderator
+actor "AI model\n<<system>>" as AI
+actor "Email and push\nservice <<system>>" as Mail
+
+rectangle "StudyPilot" {
+  usecase "UC11 Write notes" as UC11
+  usecase "UC12 Use AI in a note" as UC12
+  usecase "UC13 Share a page and\nedit it together" as UC13
+  usecase "UC14 Run a study group" as UC14
+  usecase "UC15 Schedule a\ngroup meeting" as UC15
+  usecase "UC18 Report shared\ncontent" as UC18
+  usecase "UC19 Review a report" as UC19
+}
+
+Student -- UC11
+Student -- UC13
+Student -- UC14
+Student -- UC18
+Classmate -- UC13
+Classmate -- UC14
+Classmate -- UC18
+Moderator -- UC19
+UC12 .> UC11 : <<extend>>
+UC15 .> UC14 : <<extend>>
+UC12 -- AI
+UC13 -- Mail
+UC14 -- Mail
+UC15 -- Mail
+UC18 -- Mail
+@enduml

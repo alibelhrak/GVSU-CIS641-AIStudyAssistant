@@ -1,0 +1,44 @@
+@startuml
+title AD3 Ask AI adds an exam to the planner
+skinparam shadowing false
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ActivityBackgroundColor #EAF2FC
+skinparam ActivityBorderColor #1F6FD1
+skinparam ActivityDiamondBackgroundColor #FFF4D6
+skinparam ActivityDiamondBorderColor #E8A33A
+skinparam SwimlaneTitleFontStyle bold
+skinparam ArrowColor #4A5568
+|Student|
+start
+:Type "Add my CIS 641 final on Dec 11, it needs 6 hours";
+note right: A file or picture can be attached too
+|StudyPilot|
+:Send the question with a short summary of the student's\ncourses, open tasks, study gaps and planned sessions;
+|AI model|
+:Choose the tool "add a task" with the course,\ntitle, type, due date and hours;
+|StudyPilot|
+if (Course found and every value valid?) then (no)
+  :Return the error to the model;
+  |AI model|
+  :Ask the student to clarify;
+  |Student|
+  stop
+else (yes)
+endif
+:Save the task for this student only;
+:Return the result and an Undo action;
+|AI model|
+:Write the answer;
+|StudyPilot|
+:Stream the answer with the change\nand an Undo button;
+|Student|
+if (Undo?) then (yes)
+  |StudyPilot|
+  :Remove the task that was added;
+else (no)
+endif
+|Student|
+stop
+@enduml

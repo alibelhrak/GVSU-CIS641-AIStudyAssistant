@@ -20,7 +20,7 @@
   ·
   <a href="src/README.md">Developer guide</a>
   ·
-  <a href="docs/software_requirements_specification.md">Requirements</a>
+  <a href="docs/software_requirements_specification_final.md">Requirements</a>
 </p>
 
 <p align="center">
@@ -374,25 +374,43 @@ Any OpenAI-compatible model works: [Groq](https://console.groq.com) (free, used 
 
 ## Run Instructions
 
+There are three ways to use StudyPilot. To try it, use the live app; to run your own copy, use Docker; to change the code, use Node.js.
+
+### Option 0: Use it without installing anything
+
+Open <https://gvsu-cis641-aistudyassistant.onrender.com> in Chrome, Edge, Firefox or Safari and create an account. The first visit can take about a minute while the free server wakes up. To install it as an app, click **Download app** in the sidebar, or on Windows get it from the [Microsoft Store](https://apps.microsoft.com/detail/9PJZX6KSS8TH).
+
 ### Option 1: Docker (one command)
 
-```
-git clone https://github.com/alibelhrak/GVSU-CIS641-AIStudyAssistant.git
-cd GVSU-CIS641-AIStudyAssistant/src
-copy .env.example .env        (macOS/Linux: cp .env.example .env)
-docker compose up -d --build
-```
-
-Open http://localhost:8080, create an account, add a course, then add an exam with the study hours it needs. The Dashboard shows the recommendation.
+1. Install [Git](https://git-scm.com/) and [Docker Desktop](https://www.docker.com/products/docker-desktop/), and start Docker Desktop.
+2. Download the project and start it. On Windows (Command Prompt):
+   ```
+   git clone https://github.com/alibelhrak/GVSU-CIS641-AIStudyAssistant.git
+   cd GVSU-CIS641-AIStudyAssistant\src
+   copy .env.example .env
+   docker compose up -d --build
+   ```
+   On macOS or Linux (Terminal):
+   ```
+   git clone https://github.com/alibelhrak/GVSU-CIS641-AIStudyAssistant.git
+   cd GVSU-CIS641-AIStudyAssistant/src
+   cp .env.example .env
+   docker compose up -d --build
+   ```
+   The first build takes a few minutes. Docker starts three containers: MongoDB (`mongo`), the API (`server`) and the web app (`client`).
+3. Open <http://localhost:8080>, create an account, add a course, then add an exam with the study hours it needs. The Dashboard shows the recommendation. Without email settings, the 6-digit sign-up code is printed in the API log: run `docker compose logs server` to see it.
+4. Optional: to turn on the AI text and Ask AI, open `src/.env` in a text editor, fill in the AI settings (see the comments in the file), and run `docker compose up -d` again.
+5. To stop StudyPilot, run `docker compose down` in the `src` folder. Your data is kept for the next start.
 
 ### Option 2: Node.js (for development)
 
-1. Create `src/server/.env` with at least:
+1. Install [Git](https://git-scm.com/), [Node.js 22](https://nodejs.org/) and either a local MongoDB or a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster.
+2. Clone the repository as in Option 1, then create `src/server/.env` with at least:
    ```
    MONGO_URI=your MongoDB connection string
    JWT_SECRET=any long random text
    ```
-   To turn on Ask AI, also add:
+   To turn on the AI text and Ask AI, also add:
    ```
    LLM_BASE_URL=https://api.groq.com/openai/v1
    LLM_API_KEY=your Groq key
@@ -400,35 +418,51 @@ Open http://localhost:8080, create an account, add a course, then add an exam wi
    CHAT_MODEL=openai/gpt-oss-120b
    VISION_MODEL=qwen/qwen3.8-27b
    ```
-2. Start the API (port 5000):
+   Never commit the `.env` file; it holds your keys.
+3. Start the API (port 5000):
    ```
    cd src/server
    npm install
    npm run dev
    ```
-3. In a second terminal, start the web app (port 5173):
+4. In a second terminal, start the web app (port 5173):
    ```
    cd src/client
    npm install
    npm run dev
    ```
-4. Open http://localhost:5173.
+5. Open <http://localhost:5173>. Without email settings, the sign-up code is printed in the API terminal.
 
-All settings (AI, email and others) are listed in the [developer guide](src/README.md#settings).
+All settings (AI, email, push notifications, Zoom and others) are listed in the [developer guide](src/README.md#settings).
 
 ### Run the tests
 
 ```
 cd src/server
+npm install
 npm test
 ```
 
+### Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| `docker: command not found` or "Cannot connect to the Docker daemon" | Start Docker Desktop and wait until it says it is running, then try again. |
+| Port 8080 is already in use | Change `APP_PORT` in `src/.env` (for example to `8081`) and open that port instead. |
+| The API stops with a MongoDB error (Node.js) | Check `MONGO_URI`. For Atlas, allow your IP address under Network Access. |
+| The AI says it is turned off | The AI settings are empty. The app still works with rule-based recommendations; add the AI settings to turn on Ask AI. |
+| The live app keeps loading | The free server is waking up. Wait about a minute; the page loads by itself. |
+
 ## Project Documents and Artifacts
 
+* [Software Requirements Specification (Final)](docs/software_requirements_specification_final.md): requirements, change management plan, traceability and links to every artifact
+* [Software Requirements Specification (Midterm)](docs/software_requirements_specification.md)
 * [Project Proposal](docs/proposal-template.md) ([PDF version](docs/project_proposal.pdf))
-* [Software Requirements Specification](docs/software_requirements_specification.md)
-* [Midterm Presentation](docs/AI_Study_Assistant_Midterm.pptx)
-* [UML Class Diagram](artifacts/class_diagram.md)
+* [Midterm Presentation](docs/AI_Study_Assistant_Midterm.pptx), [Final Presentation (PDF)](docs/StudyPilot_CIS641_Final_Presentation.pdf) and [Product Presentation](docs/StudyPilot_Presentation.pptx)
+* [Use Case Diagrams](artifacts/use_case_diagram.md)
+* [Activity Diagrams](artifacts/activity_diagrams.md)
+* [Class and Object Diagrams (final design)](artifacts/class_diagrams_hw5.md)
+* [UML Class Diagram (midterm design)](artifacts/class_diagram.md)
 * [CRC Cards](artifacts/crc_cards.md)
 * [Sequence Diagram](artifacts/sequence_diagram.md)
 * [State Machine Diagram](artifacts/state_machine_diagram.md)

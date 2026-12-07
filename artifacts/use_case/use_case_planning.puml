@@ -1,0 +1,63 @@
+@startuml
+title StudyPilot use cases: accounts and study planning
+left to right direction
+skinparam shadowing false
+skinparam dpi 170
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor #EAF2FC
+  BorderColor #1F6FD1
+}
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #14213D
+}
+skinparam rectangle {
+  BorderColor #14213D
+  FontSize 16
+}
+skinparam ArrowColor #4A5568
+skinparam nodesep 25
+skinparam ranksep 90
+
+actor "Student" as Student
+actor "AI model\n<<system>>" as AI
+actor "Email and push\nservice <<system>>" as Mail
+actor "Scheduler\n<<system>>" as Cron
+
+rectangle "StudyPilot" {
+  usecase "UC1 Create an account\nand verify the email" as UC1
+  usecase "UC2 Sign in and\nreset a password" as UC2
+  usecase "UC3 Manage courses" as UC3
+  usecase "UC4 Upload course\nmaterials" as UC4
+  usecase "UC5 Manage assignments\nand exams" as UC5
+  usecase "UC6 Plan study sessions" as UC6
+  usecase "UC7 Get a study\nrecommendation" as UC7
+  usecase "UC8 Accept or dismiss\na recommendation" as UC8
+  usecase "UC9 Chat with Ask AI" as UC9
+  usecase "UC10 Attach a file\nto a question" as UC10
+  usecase "UC16 Receive reminders" as UC16
+  usecase "UC17 Restore from\nthe Trash" as UC17
+}
+
+Student -- UC1
+Student -- UC2
+Student -- UC3
+Student -- UC4
+Student -- UC5
+Student -- UC6
+Student -- UC7
+Student -- UC9
+Student -- UC16
+Student -- UC17
+UC8 .> UC7 : <<extend>>
+UC10 .> UC9 : <<extend>>
+UC7 -- AI
+UC9 -- AI
+UC1 -- Mail
+UC2 -- Mail
+UC16 -- Mail
+Cron -- UC16
+@enduml

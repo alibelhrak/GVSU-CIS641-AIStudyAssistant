@@ -1,0 +1,40 @@
+@startuml
+title AD1 Create an account and verify the email
+skinparam shadowing false
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ActivityBackgroundColor #EAF2FC
+skinparam ActivityBorderColor #1F6FD1
+skinparam ActivityDiamondBackgroundColor #FFF4D6
+skinparam ActivityDiamondBorderColor #E8A33A
+skinparam SwimlaneTitleFontStyle bold
+skinparam ArrowColor #4A5568
+|Student|
+start
+:Open the sign-up page;
+:Enter name, email and password;
+:Tick "13 or older and I agree to the Terms";
+|StudyPilot|
+if (Name filled, email valid, password at least 8 characters,\nbox ticked, email not used yet?) then (no)
+  :Show what is wrong so the student can fix it;
+  stop
+else (yes)
+endif
+:Save the account as unverified\nwith a hashed password;
+:Create a 6-digit code (valid 15 minutes);
+|Email service|
+:Send the code to the email address;
+|Student|
+repeat
+  :Enter the code;
+  |StudyPilot|
+  backward:Show "wrong code" and the tries left;
+repeat while (Code correct and not expired?) is (no: try again, at most 5 times,\nthen ask for a new code)
+->yes;
+:Mark the email as verified;
+:Sign the student in (token valid 7 days);
+|Student|
+:See the Dashboard;
+stop
+@enduml

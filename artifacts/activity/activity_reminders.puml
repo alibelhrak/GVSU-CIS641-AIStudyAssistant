@@ -1,0 +1,34 @@
+@startuml
+title AD5 Send reminders
+skinparam shadowing false
+skinparam dpi 150
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ActivityBackgroundColor #EAF2FC
+skinparam ActivityBorderColor #1F6FD1
+skinparam ActivityDiamondBackgroundColor #FFF4D6
+skinparam ActivityDiamondBorderColor #E8A33A
+skinparam SwimlaneTitleFontStyle bold
+skinparam ArrowColor #4A5568
+|Scheduler|
+start
+:Every 15 minutes, call the reminder endpoint\nwith the secret key;
+|StudyPilot|
+if (Secret key correct?) then (no)
+  :Refuse the request;
+  stop
+else (yes)
+endif
+:Find students whose reminders are due\nin their own time zone;
+while (Another student?) is (yes)
+  :Build the reminder: morning summary, deadline alert,\nsession alert or Sunday progress email;
+  if (Already sent this one?) then (yes)
+  else (no)
+    |Email and push service|
+    :Send the email and the push notification\nin the student's language;
+    |StudyPilot|
+    :Record that it was sent;
+  endif
+endwhile (no)
+stop
+@enduml
