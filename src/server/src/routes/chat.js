@@ -18,7 +18,7 @@
  */
 import { Router } from 'express';
 import { config, chatEnabled } from '../config.js';
-import { Course, Task, StudySession, StudyLog, Recommendation, User, Note } from '../models/index.js';
+import { Course, Task, StudySession, StudyLog, Recommendation, User, Note, Material, Group, GroupTask, GroupMeeting } from '../models/index.js';
 import { h, HttpError } from '../middleware/error.js';
 import { addDays, buildCandidates, daysBetween } from '../services/recommendationEngine.js';
 import { TOOLS, runTool } from '../services/chatTools.js';
@@ -37,15 +37,23 @@ const PRIORITY = { high: 'high', med: 'medium', low: 'low' };
 
 /** A short, plain-text summary of the student's data for the model. */
 async function studentContext(userId, today) {
-  const [user, courses, tasks, sessions, logs, recs, notes] = await Promise.all([
+  const [user, courses, tasks, doneTasks, sessions, logs, recs, notes, materials, groups] = await Promise.all([
     User.findById(userId).lean(),
     Course.find({ user: userId }).lean(),
     Task.find({ user: userId, done: false }).sort({ dueDate: 1 }).lean(),
+    Task.find({ user: userId, done: true }).sort({ updatedAt: -1 }).limit(10).lean(),
     StudySession.find({ user: userId }).lean(),
     StudyLog.find({ user: userId }).lean(),
     Recommendation.find({ user: userId, status: 'pending' }).lean(),
     Note.find({ user: userId }).select('title course updatedAt').sort({ updatedAt: -1 }).limit(40).lean(),
+    Material.find({ user: userId }).select('name kind course').sort({ createdAt: -1 }).limit(40).lean(),
+    Group.find({ 'members.user': userId }).select('name members').lean(),
   ]);
+  const groupIds = groups.map((g) => g._id);
+  const [groupTasks, meetings] = groupIds.length ? await Promise.all([
+    GroupTask.find({ group: { $in: groupIds }, done: false, dueDate: { $gte: today } }).sort({ dueDate: 1 }).limit(20).lean(),
+    GroupMeeting.find({ group: { $in: groupIds }, start: { $gte: new Date(Date.now() - 3600e3) } }).sort({ start: 1 }).limit(10).lean(),
+  ]) : [[], []];
   const code = new Map(courses.map((c) => [String(c._id), c.code]));
   const weekStart = addDays(today, -6);
   const hoursThisWeek = (id) =>
@@ -63,10 +71,9 @@ async function studentContext(userId, today) {
   if (!courses.length) lines.push('- none yet');
   for (const c of courses) lines.push(`- ${c.code} ${c.name}: ${hoursThisWeek(String(c._id))} h / ${c.weeklyGoalHours == null ? 'no goal' : `${c.weeklyGoalHours} h`}`);
 
-  lines.push('', 'Open tasks due in the next 30 days:');
-  const soon = tasks.filter((t) => { const d = daysBetween(today, t.dueDate); return d >= -3 && d <= 30; });
-  if (!soon.length) lines.push('- none');
-  for (const t of soon.slice(0, 25)) {
+  lines.push('', 'All open tasks (assignments, exams, quizzes, projects, readings), soonest first:');
+  if (!tasks.length) lines.push('- none');
+  for (const t of tasks.slice(0, 40)) {
     const d = daysBetween(today, t.dueDate);
     const when = d < 0 ? `${-d} days overdue` : d === 0 ? 'due today' : d === 1 ? 'due tomorrow' : `due in ${d} days`;
     lines.push(`- ${code.get(String(t.course)) || '?'} | ${t.type}: ${t.title} | ${t.dueDate} (${when}) | ${PRIORITY[t.priority]} priority | needs about ${t.hoursNeeded} h`);
@@ -80,15 +87,33 @@ async function studentContext(userId, today) {
     lines.push(`- ${code.get(g.courseId) || '?'} ${t?.title}: needs ${g.neededHours} h, studied ${g.studiedHours} h, planned ${g.plannedHours} h, gap ${g.gapHours} h, ${g.daysLeft} days left`);
   }
 
-  const upcoming = sessions.filter((s) => !s.done && s.date >= today && s.date <= addDays(today, 7))
+  if (tasks.length > 40) lines.push(`- and ${tasks.length - 40} more due later`);
+  lines.push('', 'Recently finished tasks:');
+  if (!doneTasks.length) lines.push('- none');
+  for (const t of doneTasks) lines.push(`- ${code.get(String(t.course)) || '?'} | ${t.type}: ${t.title} | was due ${t.dueDate}`);
+
+  const upcoming = sessions.filter((s) => !s.done && s.date >= today && s.date <= addDays(today, 14))
     .sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
-  lines.push('', 'Planned study sessions in the next 7 days:');
+  lines.push('', 'Planned study sessions in the next 14 days:');
   if (!upcoming.length) lines.push('- none');
-  for (const s of upcoming.slice(0, 20)) lines.push(`- ${s.date} ${s.startTime}, ${s.hours} h, ${code.get(String(s.course)) || '?'}${s.note ? ` (${s.note})` : ''}`);
+  for (const s of upcoming.slice(0, 30)) lines.push(`- ${s.date} ${s.startTime}, ${s.hours} h, ${code.get(String(s.course)) || '?'}${s.note ? ` (${s.note})` : ''}`);
 
   lines.push('', 'Notes the student wrote (titles only; use read_note to read one):');
   if (!notes.length) lines.push('- none');
   for (const n of notes) lines.push(`- ${n.title || 'Untitled'}${n.course ? ` (${code.get(String(n.course)) || '?'})` : ''}`);
+
+  lines.push('', 'Course materials (files and links on the Materials page):');
+  if (!materials.length) lines.push('- none');
+  for (const m of materials) lines.push(`- ${code.get(String(m.course)) || '?'}: ${m.name} (${m.kind})`);
+
+  lines.push('', 'Study groups the student is in:');
+  if (!groups.length) lines.push('- none');
+  for (const g of groups) {
+    const gid = String(g._id);
+    lines.push(`- ${g.name} (${g.members.length} members)`);
+    for (const t of groupTasks.filter((x) => String(x.group) === gid)) lines.push(`  - shared deadline: ${t.type} "${t.title}" due ${t.dueDate}`);
+    for (const m of meetings.filter((x) => String(x.group) === gid)) lines.push(`  - meeting: ${m.topic} at ${new Date(m.start).toISOString().slice(0, 16).replace('T', ' ')} UTC`);
+  }
 
   if (recs.length) {
     lines.push('', 'Recommendations currently shown on the dashboard:');
@@ -101,9 +126,10 @@ const SYSTEM = `You are "Study Assistant", a friendly and very capable study coa
 You can help with anything a strong tutor can: explain concepts step by step, give examples, quiz the student,
 summarize topics, help with writing and code, and plan study time.
 
-When the question is about the student's own courses, deadlines, hours or plans, use ONLY the data below.
-Never invent courses, deadlines, hours or sessions that are not in the data. If something is missing, say so
-and suggest adding it in the app (Courses, Assignments & Exams, or Study Schedule).
+You have access to the student's whole planner: the data below lists their courses, every open task, recent
+finished tasks, study sessions, logged hours, materials, notes and study groups. Use it to answer questions about
+their own work. Never invent courses, deadlines, hours or sessions that are not in the data. If something is missing
+and the student wants it, add it with your tools instead of sending them to another page.
 When you suggest a plan, be concrete (days, hours, what to do in each session) and realistic.
 Write in clear, simple English. Use Markdown: short paragraphs, bullet lists, **bold** for key points,
 and code blocks for code. Keep answers focused; do not repeat the whole data back to the student.
@@ -120,9 +146,15 @@ When the student asks about "my notes", look them up first and answer from them,
 - Work out real dates (YYYY-MM-DD) from Today. If something important is missing and has no sensible default
   (for example the due date of an exam), ask one short question first. Defaults: weekly goal 5 h, task 4 h,
   priority med, session start 18:00.
-- NEVER add a course unless the student clearly asks to add a course. If a course they mention is not in the data,
-  do not add it: ask "You don't have CIS 123 yet. Should I add it as a course?" and wait for the answer.
-  Match courses loosely: "641", "cis641" or "Software Engineering" all mean the course CIS 641.
+- Adding a class: when the student asks to add, create or set up a class or course ("add CIS 655 Software Engineering",
+  "add my cis 655 class with an assignment due Dec 15"), call add_course right away, then add_task / add_study_session
+  for it in the SAME answer. Never ask "Should I add it?" when they already asked for it. Fix obvious typos in names
+  ("sofwatre" = "Software"). If they gave only a code, use it as the name too.
+- Match existing courses loosely: "641", "cis641" or "Software Engineering" all mean the course CIS 641. Ask about a
+  course only when it really is unclear: it looks like a typo of one of their courses, or they mention a course for a
+  task without asking to add the course and it is not in their planner.
+- Missing details are not a reason to stop: use the defaults below. A task with no title gets "<course code> <type>"
+  (for example "CIS 655 Assignment"); a date with no year is the next one from Today.
 - If a tool answers with ok:false, fix the problem or tell the student. Never say you did something that failed.
 - Never say "I'll add..." or "I will..." for something you could do now: call the tool in this same answer.
   When one message asks for several things, do every clear one right away with tools, and ask only about the unclear ones.

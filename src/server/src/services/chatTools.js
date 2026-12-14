@@ -24,15 +24,15 @@ export const TOOLS = [
     type: 'function',
     function: {
       name: 'add_course',
-      description: 'Add a new course to the student\'s planner.',
+      description: 'Add a new course (class) to the student\'s planner. Call it whenever the student asks to add or create a class or course, then add its tasks in the same answer.',
       parameters: {
         type: 'object',
         properties: {
           code: { type: 'string', description: 'Short course code, for example "CIS 641"' },
-          name: { type: 'string', description: 'Course name, for example "Software Engineering"' },
+          name: { type: 'string', description: 'Course name, for example "Software Engineering". If the student gave none, use the code.' },
           weeklyGoalHours: { type: 'number', description: 'Hours the student wants to study each week (default 5). Use 0 for no weekly goal.' },
         },
-        required: ['code', 'name'],
+        required: ['code'],
       },
     },
   },
@@ -40,7 +40,7 @@ export const TOOLS = [
     type: 'function',
     function: {
       name: 'add_task',
-      description: 'Add an assignment, exam, quiz, project or reading with a due date. The course must already exist.',
+      description: 'Add an assignment, exam, quiz, project or reading with a due date. If the course is new, call add_course first in the same answer.',
       parameters: {
         type: 'object',
         properties: {
@@ -178,7 +178,9 @@ async function findCourse(userId, text) {
   if (exact.length === 1) return exact[0];
   const loose = courses.filter((c) => q.includes(norm(c.code)) || norm(c.name).includes(q) || norm(c.code).includes(q));
   if (loose.length === 1) return loose[0];
-  throw new ToolError(`No single course matches "${text}". The student's courses are: ${list}. Ask the student whether to add it as a new course; do not add it yourself.`);
+  throw new ToolError(`No course matches "${text}". The student's courses are: ${list}. `
+    + 'If the student asked to add or create this class (or named it as a new course), call add_course for it now and then call this tool again. '
+    + 'Only if it looks like a typo of one of their courses, ask which one they meant.');
 }
 
 /** Finds one of the student's tasks by its title */
@@ -211,9 +213,10 @@ async function findNote(userId, text) {
 
 const RUN = {
   async add_course(userId, a) {
-    const code = clean(a.code, 30);
-    const name = clean(a.name);
-    if (!code || !name) throw new ToolError('A course needs a code and a name.');
+    // "cis 655" -> "CIS 655"
+    const code = clean(a.code, 30).replace(/\s+/g, ' ').replace(/^([a-z]+)\s*(\d)/i, (m, l, d) => `${l.toUpperCase()} ${d}`);
+    const name = clean(a.name) || code;
+    if (!code) throw new ToolError('A course needs a code, for example "CIS 655".');
     const existing = await Course.find({ user: userId }).lean();
     const same = existing.find((c) => c.code.toLowerCase().replace(/\s/g, '') === code.toLowerCase().replace(/\s/g, ''));
     if (same) return { result: { ok: true, note: 'This course already exists, nothing was added.', course: `${same.code} ${same.name}` } };
