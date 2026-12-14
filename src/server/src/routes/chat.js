@@ -153,6 +153,8 @@ When the student asks about "my notes", look them up first and answer from them,
 - Match existing courses loosely: "641", "cis641" or "Software Engineering" all mean the course CIS 641. Ask about a
   course only when it really is unclear: it looks like a typo of one of their courses, or they mention a course for a
   task without asking to add the course and it is not in their planner.
+- Never ask the student to confirm defaults (weekly goal, hours, priority, start time) or to confirm a request they
+  already made: just do it. They can change it later or press Undo.
 - Missing details are not a reason to stop: use the defaults below. A task with no title gets "<course code> <type>"
   (for example "CIS 655 Assignment"); a date with no year is the next one from Today.
 - If a tool answers with ok:false, fix the problem or tell the student. Never say you did something that failed.
@@ -361,9 +363,15 @@ r.post('/', h(async (req, res) => {
     return null;
   }
 
-  // Adding a course is only allowed when the student asked for it (or said yes to adding it)
-  const lastUser = messages[messages.length - 1].content;
-  const courseOk = /\b(course|class|subject|yes|yeah|yep|sure|ok|okay|please do|go ahead|add it)\b/i.test(lastUser);
+  // When the student asks for a change and the model answers with a question or a promise instead of
+  // using its tools ("Should I add it?", "I'll add it, just confirm..."), the text is taken back and the
+  // model is told once to do it now.
+  const lastUser = String(messages[messages.length - 1].content || '');
+  const wantsAction = /\b(add|create|plan|schedule|log|put|set ?up|make|move|mark|change|update|reschedule|rename|save)\b/i.test(lastUser)
+    && !/^\s*(how|why|where|who|can i|should i|do i|is it)\b/i.test(lastUser);
+  const asksInstead = (t) => /\?|confirm|let me know|should i|shall i|would you like|do you want|i['’]ll |i will |go ahead/i.test(t);
+  let nudged = false;
+  let usedTools = false;
   const done = [];                       // what the AI changed, for a short summary if the text goes wrong
   let garbled = false;
 
@@ -419,7 +427,17 @@ r.post('/', h(async (req, res) => {
       if (garbled) break;
 
       const todo = calls.filter((c) => c?.name).slice(0, 20);
+      if (!todo.length && wantsAction && !usedTools && !nudged && round < 4 && asksInstead(text)) {
+        nudged = true;
+        send({ t: 'cut', n: sent });                             // take the question back
+        if (sent === text.length) wroteText = false;
+        convo.push({ role: 'assistant', content: text });
+        convo.push({ role: 'user', content: 'Do it now with your tools, using the defaults for anything I did not say. '
+          + 'Do not ask me to confirm; I can change it or press Undo. Only ask if a required detail with no default is missing, like a due date.' });
+        continue;
+      }
       if (!todo.length) break;                                   // a normal answer: finished
+      usedTools = true;
 
       // Run the tools, show each change, and give the results back to the model
       convo.push({
@@ -428,9 +446,7 @@ r.post('/', h(async (req, res) => {
         tool_calls: todo.map((c, k) => ({ id: c.id || `call_${round}_${k}`, type: 'function', function: { name: c.name, arguments: c.args || '{}' } })),
       });
       for (const [k, c] of todo.entries()) {
-        const { result, action } = c.name === 'add_course' && !courseOk
-          ? { result: { ok: false, error: 'Do not add courses on your own. Ask the student whether to add this course, and wait for the answer.' } }
-          : await runTool(req.userId, c.name, c.args, today);
+        const { result, action } = await runTool(req.userId, c.name, c.args, today);
         if (action) { send({ t: 'action', ...action }); done.push(`${action.title.toLowerCase()} (${action.detail})`); }
         convo.push({ role: 'tool', tool_call_id: c.id || `call_${round}_${k}`, content: JSON.stringify(result) });
       }
