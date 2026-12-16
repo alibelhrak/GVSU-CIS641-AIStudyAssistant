@@ -36,6 +36,7 @@ const opts = {
 
 export const TASK_TYPES = ['Assignment', 'Exam', 'Quiz', 'Project', 'Reading'];
 export const PRIORITIES = ['high', 'med', 'low'];
+export const PROFILE_YEARS = ['', 'Freshman', 'Sophomore', 'Junior', 'Senior', 'Graduate', 'PhD', 'Faculty', 'Staff', 'Alumni', 'Other'];
 
 export const User = model('User', new Schema({
   name: { type: String, required: [true, 'Name is required'], trim: true },
@@ -57,6 +58,16 @@ export const User = model('User', new Schema({
   verifySends: { type: [Date], default: undefined },   // when codes were sent (limits resends)
   tokenVersion: { type: Number, default: 0 },   // raised to sign out every device
   avatar: { type: String, default: '', maxlength: 120_000 },   // profile picture: a small square JPEG/WebP as a data URL
+  // Public profile (People page): what classmates at the same school can see
+  profile: {
+    bio: { type: String, default: '', trim: true, maxlength: 300 },
+    major: { type: String, default: '', trim: true, maxlength: 80 },
+    year: { type: String, enum: PROFILE_YEARS, default: '' },
+    school: { type: String, default: '', trim: true, maxlength: 80 },   // shown name; the school itself comes from the email
+    discoverable: { type: Boolean, default: true },   // people at my school can find me and see me in suggestions
+    showCourses: { type: Boolean, default: false },   // show my course codes on my profile ("in CIS 641 with you")
+  },
+  blocked: { type: [{ type: Schema.Types.ObjectId, ref: 'User' }], default: undefined },   // people who can't see or add me
   pendingEmail: { type: String, lowercase: true, trim: true },   // new email waiting for its code
   // Look and feel, saved to the account so it follows the student to every device
   prefs: {
@@ -340,7 +351,7 @@ export const ChatRead = model('ChatRead', new Schema({
 export const Notification = model('Notification', new Schema({
   user: ref('User'),                                                         // who it is for
   actor: { type: Schema.Types.ObjectId, ref: 'User', default: null },       // who did it
-  kind: { type: String, enum: ['share', 'group', 'invite', 'mention', 'comment', 'meeting', 'suggestion'], required: true },
+  kind: { type: String, enum: ['share', 'group', 'invite', 'mention', 'comment', 'meeting', 'suggestion', 'contact'], required: true },
   title: { type: String, default: '', maxlength: 300 },
   body: { type: String, default: '', maxlength: 500 },
   url: { type: String, default: '', maxlength: 300 },
@@ -378,3 +389,10 @@ export const NoteSuggestion = model('NoteSuggestion', new Schema({
   text: { type: String, default: '' },                                      // the suggested page's text
   status: { type: String, enum: ['open', 'accepted', 'rejected'], default: 'open' },
 }, opts).index({ note: 1, status: 1 }));
+
+/** Two people connected on the People page (like friends). `from` asked, `to` answers; accepted = contacts. */
+export const Contact = model('Contact', new Schema({
+  from: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  to: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  status: { type: String, enum: ['pending', 'accepted'], default: 'pending' },
+}, { timestamps: true }).index({ from: 1, to: 1 }, { unique: true }));

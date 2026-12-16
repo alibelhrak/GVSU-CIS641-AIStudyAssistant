@@ -75,7 +75,9 @@ export default function Privacy() {
           <li><b>Members of your study groups</b> see your name, email address and profile picture, your messages in the group chat, the group's deadlines, and the pages shared with the group.</li>
           <li><b>Classmates you invite</b> get an email saying that you shared a page with them or added them to a group, with your name.</li>
           <li><b>A public link</b> ("Share to web") lets anyone who has it read that page and see your name, without an account. Turn it off and the link stops working.</li>
-          <li>Your courses, assignments, schedule, files, private pages and Ask AI chats are never shown to other students.</li>
+          <li><b>People at your school</b> (the same school email domain, like gvsu.edu) can find your <b>profile</b> on the People page: your name, profile picture, and the major, year, school and "about you" text you choose to add. Turn off "Let people at my school find me" to hide it from everyone except your contacts and group members. Personal emails (like gmail.com) are never treated as a school.</li>
+          <li><b>Your contacts</b> (people you added who accepted) also see your email address and can invite you to study groups. Blocking someone hides you from each other; they are not told.</li>
+          <li>Your course codes appear on your profile only if you turn on "Show my course codes". Your assignments, schedule, files, private pages and Ask AI chats are never shown to other students.</li>
         </ul>
         <p>You can stop sharing, remove someone, leave a page or group, or delete your messages at any time. If you report something, the person you report is not told who reported them. The rules for shared content are in the <Link to="/guidelines">community guidelines</Link>.</p>
 

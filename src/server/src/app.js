@@ -26,6 +26,7 @@ import searchRoutes from './routes/search.js';
 import notificationRoutes from './routes/notifications.js';
 import reminderRoutes, { publicReminders } from './routes/reminders.js';
 import noteFileRoutes, { publicNoteFiles } from './routes/noteFiles.js';
+import peopleRoutes from './routes/people.js';
 
 export function createApp() {
   const app = express();
@@ -55,6 +56,7 @@ export function createApp() {
   app.use('/api/folders', folderRoutes);
   app.use('/api/trash', trashRoutes);
   app.use('/api/groups', groupRoutes);
+  app.use('/api/people', peopleRoutes);           // profiles, suggestions and contacts
   app.use('/api/zoom', zoomRoutes);
   app.use('/api/links', linkRoutes);
   app.use('/api/search', searchRoutes);

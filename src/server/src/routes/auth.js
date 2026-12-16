@@ -4,7 +4,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { User, Course, Task, StudySession, StudyLog, Material, Recommendation, Conversation, Note, Folder, Feedback, PushSub, ReminderLog, Group, GroupMessage, Report, GroupMeeting, NoteVersion, NoteMessage, NoteComment, NoteSuggestion, Notification, ChatRead, NoteFile } from '../models/index.js';
+import { User, Course, Task, StudySession, StudyLog, Material, Recommendation, Conversation, Note, Folder, Feedback, PushSub, ReminderLog, Group, GroupMessage, Report, GroupMeeting, NoteVersion, NoteMessage, NoteComment, NoteSuggestion, Notification, ChatRead, NoteFile, Contact } from '../models/index.js';
 import { unlink as unlinkZoom } from '../services/zoom.js';
 import { deleteGroups } from './groups.js';
 import { deleteForever } from '../services/trash.js';
@@ -415,6 +415,8 @@ r.delete('/me', requireAuth, h(async (req, res) => {
   await NoteComment.deleteMany({ messages: { $size: 0 } }).catch(() => {});
   await Notification.deleteMany({ $or: [{ user: me }, { actor: me }] });
   await ChatRead.deleteMany({ user: me });
+  await Contact.deleteMany({ $or: [{ from: me }, { to: me }] });   // contacts and requests (People)
+  await User.updateMany({ blocked: me }, { $pull: { blocked: me } }).catch(() => {});
   for (const M of [GroupMessage, NoteMessage]) await M.updateMany({ 'reactions.user': me }, { $pull: { reactions: { user: me } } }).catch(() => {});
   await GroupMeeting.deleteMany({ createdBy: me });
   await unlinkZoom(me).catch(() => {});   // revoke StudyPilot's access to their Zoom account

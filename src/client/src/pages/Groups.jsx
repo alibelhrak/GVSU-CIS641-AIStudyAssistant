@@ -368,6 +368,17 @@ function Members({ g, setG, notify }) {
       setEmail('');
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
+  // Contacts (People page) who aren't in the group yet: invite them with one click
+  const [contacts, setContacts] = useState([]);
+  useEffect(() => { api.get('/people/contacts').then((d) => setContacts(d.contacts || [])).catch(() => {}); }, []);
+  const inGroup = new Set([...g.members.map((m) => m.id), ...(g.invited || []).map((m) => m.id)]);
+  const quick = contacts.filter((c) => c.email && !inGroup.has(c.id)).slice(0, 8);
+  const inviteContact = async (c) => {
+    try {
+      setG({ ...g, ...(await api.post(`/groups/${g.id}/members`, { email: c.email })) });
+      notify(t('Invitation sent to {email}. They join when they accept.', { email: c.name }));
+    } catch (err) { notify(err.message); }
+  };
   const cancel = async (m) => { try { setG({ ...g, ...(await api.del(`/groups/${g.id}/invites/${m.id}`)) }); notify(t('Invitation cancelled')); } catch (err) { notify(err.message); } };
   const remove = async (m) => { try { setG({ ...g, ...(await api.del(`/groups/${g.id}/members/${m.id}`)) }); } catch (err) { notify(err.message); } };
   return (
@@ -394,6 +405,12 @@ function Members({ g, setG, notify }) {
         <input type="email" value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} placeholder="Invite by email" aria-label="Invite someone by email" />
         <button className="btn sm" type="submit" disabled={busy || !email.trim()}>Invite</button>
       </form>
+      {quick.length > 0 && (
+        <div className="gcontacts">
+          <span className="note">{t('Your contacts:')}</span>
+          {quick.map((c) => <button key={c.id} type="button" className="btn sm" onClick={() => inviteContact(c)} title={t('Invite {name}', { name: c.name })}><Face person={c} size={18} /> <span data-no-translate>{c.name.split(' ')[0]}</span> <Icon name="plus" size={12} /></button>)}
+        </div>
+      )}
       {error && <p className="error-box">{error}</p>}
       <p className="note">Only people with a StudyPilot account can be invited. They get an email and a notification, and join only if they accept.</p>
     </section>

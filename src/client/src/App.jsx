@@ -32,6 +32,7 @@ import { useResizable } from './lib/resize.jsx';
 // The notes editor is big, so it loads only when Notes is opened
 const Notes = lazy(() => import('./pages/Notes.jsx'));
 const Groups = lazy(() => import('./pages/Groups.jsx'));
+const People = lazy(() => import('./pages/People.jsx'));
 const PublicNote = lazy(() => import('./pages/PublicNote.jsx'));
 
 const greeting = () => {
@@ -56,6 +57,8 @@ const PAGES = [
     title: () => 'Notes', sub: '' },
   { to: '/groups', label: 'Study groups', icon: 'users', emoji: '👥', element: <Groups />, path: '/groups/:id?',
     title: () => 'Study groups', sub: 'Plan with classmates: shared deadlines, pages you edit together and a group chat.' },
+  { to: '/people', label: 'People', icon: 'user', emoji: '🙋', element: <People />, path: '/people/:id?',
+    title: () => 'People', sub: 'Your profile, classmates from your school you may know, and your contacts.' },
   { to: '/chat', label: 'Ask AI', icon: 'chat', emoji: '✨', logo: true, element: <Chat />,
     title: () => 'Ask AI', sub: 'Chat with an AI study coach that knows your courses, deadlines and study hours.' },
 ];

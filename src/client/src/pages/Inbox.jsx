@@ -8,7 +8,7 @@ import { Icon } from '../icons.jsx';
 import { Face } from './NoteShare.jsx';
 import { useInvites, answerInvite } from './Groups.jsx';
 
-const KIND_ICON = { share: 'share', group: 'users', invite: 'mail', mention: 'link', comment: 'comment', meeting: 'video', suggestion: 'pencil' };
+const KIND_ICON = { share: 'share', group: 'users', invite: 'mail', mention: 'link', comment: 'comment', meeting: 'video', suggestion: 'pencil', contact: 'user' };
 const ago = (at) => {
   const s = (Date.now() - new Date(at)) / 1000;
   if (s < 60) return t('now');
@@ -39,6 +39,16 @@ export default function Inbox({ onClose, onRead }) {
   const [invites, setInvites] = useInvites();
   const [answered, setAnswered] = useState({});   // group id -> 'accepted' | 'declined'
   const [busy, setBusy] = useState(null);
+  // A contact request ("… wants to add you"): Accept or Decline right here
+  const requestOf = (n) => (n.kind === 'contact' && n.url?.includes('request=1') && n.actor ? n.actor.id : null);
+  const answerRequest = async (n, pid, accept) => {
+    setBusy(pid);
+    try {
+      if (accept) await api.post(`/people/${pid}/accept`); else await api.del(`/people/${pid}`);
+      setAnswered((a) => ({ ...a, [pid]: accept ? 'contact' : 'declined' }));
+      if (!n.read) { api.post('/notifications/read', { ids: [n.id] }).catch(() => {}); onRead(-1); setList((l) => l.map((x) => (x.id === n.id ? { ...x, read: true } : x))); }
+    } catch (err) { setAnswered((a) => ({ ...a, [pid]: err.message })); } finally { setBusy(null); }
+  };
   const inviteOf = (n) => (n.kind === 'invite' ? new URLSearchParams(n.url.split('?')[1] || '').get('invite') : null);
   const answer = async (n, gid, accept) => {
     setBusy(gid);
@@ -83,7 +93,7 @@ export default function Inbox({ onClose, onRead }) {
           {list === null ? <div className="chat-loading"><span className="thinking"><i /><i /><i /></span></div>
             : !shown.length ? (
               <div className="pchat-empty"><Icon name="bell" size={28} /><b>{unreadOnly ? t('You’re all caught up') : t('Nothing here yet')}</b>
-                <p className="muted">{t('When someone shares a page with you, @mentions you, comments or suggests edits, it shows up here.')}</p></div>
+                <p className="muted">{t('When someone shares a page with you, @mentions you, comments, suggests edits or wants to add you, it shows up here.')}</p></div>
             ) : shown.map((n) => {
               const gid = inviteOf(n);
               const pending = gid && invites.some((x) => x.id === gid) && !answered[gid];
@@ -105,6 +115,13 @@ export default function Inbox({ onClose, onRead }) {
                   <button type="button" className="btn sm" disabled={busy === gid} onClick={() => answer(n, gid, false)}>{t('Decline')}</button>
                 </div>
               )}
+              {requestOf(n) && !answered[requestOf(n)] && !n.read && (
+                <div className="inbox-actions">
+                  <button type="button" className="btn primary sm" disabled={busy === requestOf(n)} onClick={() => answerRequest(n, requestOf(n), true)}><Icon name="tick" size={14} /> {t('Accept')}</button>
+                  <button type="button" className="btn sm" disabled={busy === requestOf(n)} onClick={() => answerRequest(n, requestOf(n), false)}>{t('Decline')}</button>
+                </div>
+              )}
+              {requestOf(n) && answered[requestOf(n)] && <p className="inbox-answer muted">{answered[requestOf(n)] === 'contact' ? t('You are now contacts') : answered[requestOf(n)] === 'declined' ? t('Request declined') : answered[requestOf(n)]}</p>}
               {gid && answered[gid] && <p className="inbox-answer muted">{answered[gid] === 'accepted' ? t('You joined this group') : answered[gid] === 'declined' ? t('Invitation declined') : answered[gid]}</p>}
               </div>
               );
