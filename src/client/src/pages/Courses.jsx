@@ -3,6 +3,7 @@ import { api } from '../lib/api.js';
 import { useData } from '../lib/store.jsx';
 import { daysUntil, fmtH, relDay } from '../lib/dates.js';
 import { Icon } from '../icons.jsx';
+import { ConnectBlackboard } from '../lib/lms.jsx';
 
 const BLANK = { code: '', name: '', weeklyGoalHours: '5', color: '#2b4fd8' };
 // An empty box (or 0) means "no weekly goal"
@@ -92,6 +93,7 @@ export default function Courses() {
 
   return (
     <div className="view">
+      <ConnectBlackboard />
       <div className="panel">
         <div className="panel-head"><h2>Add a course</h2></div>
         <form className="inline" onSubmit={submit}>
@@ -109,7 +111,7 @@ export default function Courses() {
       </div>
 
       <div className="courses">
-        {courses.length === 0 && <p className="empty">No courses yet. Add your first course above.</p>}
+        {courses.length === 0 && <p className="empty">No courses yet. Import them from Blackboard, or add your first course above.</p>}
         {courses.map((c) => {
           const open = tasks.filter((t) => t.course === c.id && !t.done);
           const next = open[0];   // tasks come sorted by due date

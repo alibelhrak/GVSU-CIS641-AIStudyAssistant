@@ -4,6 +4,7 @@
  */
 import crypto from 'node:crypto';
 import { Router } from 'express';
+import { syncDue } from '../services/lms.js';
 import mongoose from 'mongoose';
 import { config, mailEnabled, pushEnabled } from '../config.js';
 import { User, PushSub } from '../models/index.js';
@@ -20,7 +21,10 @@ export const publicReminders = Router();
 publicReminders.post('/run', h(async (req, res) => {
   const key = String(req.get('x-cron-secret') || '');
   if (!config.cronSecret || !same(key, config.cronSecret)) throw new HttpError(403, 'Wrong or missing cron secret');
-  res.json({ ok: true, ...(await runReminders()) });
+  const reminders = await runReminders();
+  // Also re-read the Blackboard calendars that haven't been read for 3 hours
+  const lms = await syncDue().catch((err) => ({ lmsError: err.message }));
+  res.json({ ok: true, ...reminders, ...lms });
 }));
 
 // "Turn off reminder emails" link in every reminder email

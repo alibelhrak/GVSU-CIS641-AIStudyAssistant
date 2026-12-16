@@ -27,6 +27,7 @@ import notificationRoutes from './routes/notifications.js';
 import reminderRoutes, { publicReminders } from './routes/reminders.js';
 import noteFileRoutes, { publicNoteFiles } from './routes/noteFiles.js';
 import peopleRoutes from './routes/people.js';
+import lmsRoutes from './routes/lms.js';
 
 export function createApp() {
   const app = express();
@@ -57,6 +58,7 @@ export function createApp() {
   app.use('/api/trash', trashRoutes);
   app.use('/api/groups', groupRoutes);
   app.use('/api/people', peopleRoutes);           // profiles, suggestions and contacts
+  app.use('/api/lms', lmsRoutes);                 // Connect Blackboard (school calendar link)
   app.use('/api/zoom', zoomRoutes);
   app.use('/api/links', linkRoutes);
   app.use('/api/search', searchRoutes);

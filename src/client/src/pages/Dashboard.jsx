@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ConnectBlackboard } from '../lib/lms.jsx';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useData } from '../lib/store.jsx';
@@ -118,10 +119,13 @@ export default function Dashboard() {
   const { courses, tasks, sessions } = useData();
   if (!courses.length) {
     return (
-      <div className="panel">
-        <h2>Start by adding your courses</h2>
-        <p className="muted">Once you have a course, add its assignments and exams. The assistant uses your deadlines and study time to suggest what to work on.</p>
-        <p><Link className="btn primary" to="/courses">Add a course</Link></p>
+      <div className="view">
+        <ConnectBlackboard />
+        <div className="panel">
+          <h2>Or add your courses yourself</h2>
+          <p className="muted">Once you have a course, add its assignments and exams. The assistant uses your deadlines and study time to suggest what to work on.</p>
+          <p><Link className="btn" to="/courses">Add a course</Link></p>
+        </div>
       </div>
     );
   }

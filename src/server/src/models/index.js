@@ -19,6 +19,7 @@ const opts = {
       delete ret._id;
       delete ret.user;
       delete ret.passwordHash;
+      if (ret.lms) ret.lms = { connected: Boolean(ret.lms.link), service: ret.lms.service, lastSync: ret.lms.lastSync, lastError: ret.lms.lastError, items: ret.lms.items };   // never the private calendar link
       delete ret.storedName;
       delete ret.resetTokenHash;
       delete ret.resetExpires;
@@ -68,7 +69,17 @@ export const User = model('User', new Schema({
     showCourses: { type: Boolean, default: false },   // show my course codes on my profile ("in CIS 641 with you")
     cover: { type: String, default: '', maxlength: 400_000 },   // profile background: a gradient name, or a wide JPEG/WebP as a data URL
   },
-  blocked: { type: [{ type: Schema.Types.ObjectId, ref: 'User' }], default: undefined },   // people who can't see or add me
+  blocked: { type: [{ type: Schema.Types.ObjectId, ref: 'User' }], default: undefined },
+  // Connect Blackboard: the private calendar link (encrypted, never sent to the browser) and the last sync
+  lms: {
+    link: { type: String, default: '' },
+    service: { type: String, default: '' },
+    connectedAt: Date,
+    lastSync: Date,
+    lastError: { type: String, default: '' },
+    items: { type: Number, default: 0 },
+    ignored: { type: [String], default: undefined },   // imported items the student deleted: not added again
+  },   // people who can't see or add me
   pendingEmail: { type: String, lowercase: true, trim: true },   // new email waiting for its code
   // Look and feel, saved to the account so it follows the student to every device
   prefs: {
@@ -130,7 +141,11 @@ export const Task = model('Task', new Schema({
   priority: { type: String, enum: PRIORITIES, default: 'med' },
   hoursNeeded: { type: Number, default: 0, min: 0 },
   done: { type: Boolean, default: false },
-}, opts));
+  // Imported from Blackboard (or another school calendar): the feed's id for it, and the title it had there
+  extUid: { type: String, maxlength: 300 },
+  extSource: { type: String, maxlength: 30 },
+  extTitle: { type: String, maxlength: 200 },
+}, opts).index({ user: 1, extUid: 1 }));
 
 export const StudySession = model('StudySession', new Schema({
   user: ref('User'),
