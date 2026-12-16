@@ -431,6 +431,8 @@ export const DmThread = model('DmThread', new Schema({
   lastText: { type: String, default: '', maxlength: 140 },
   lastFrom: { type: Schema.Types.ObjectId, ref: 'User', default: null },
   emailedAt: { type: Date, default: null },                           // last request email (at most one a day)
+  // Who muted this chat, and until when (far future = until they turn it back on): no notifications, no badge
+  muted: [{ _id: false, user: { type: Schema.Types.ObjectId, ref: 'User', required: true }, until: { type: Date, required: true } }],
 }, opts).index({ users: 1, lastAt: -1 }));
 
 export const DirectMessage = model('DirectMessage', new Schema({

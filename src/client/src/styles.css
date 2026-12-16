@@ -1385,3 +1385,9 @@ html[data-density="compact"] input[type=date],html[data-density="compact"] input
 .evt b{color:var(--fg);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .evt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .evt .t{font-family:var(--mono,ui-monospace,monospace);font-size:.68rem}
+/* Messages: mute */
+.dm-item-top svg{flex:none;color:var(--muted);margin-inline-end:auto;margin-inline-start:4px}
+.dm-dot.muted{background:var(--line-strong)}
+.dm-muted{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.dm-mute-menu{left:auto;right:0}
+.dm-mute-h{padding:6px 10px 4px;font-size:.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}

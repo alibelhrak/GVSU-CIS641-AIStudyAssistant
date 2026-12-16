@@ -15,6 +15,50 @@ import { ReportDialog } from './Report.jsx';
 
 const timeOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const dayOf = (iso) => new Date(iso).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+const FAR = 9000;   // a year after this means "until I turn it back on"
+const mutedText = (until) => {
+  if (!until) return '';
+  const d = new Date(until);
+  if (d.getFullYear() > FAR) return t('Muted');
+  return t('Muted until {when}', { when: d.toDateString() === new Date().toDateString() ? timeOf(until) : d.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) });
+};
+const MUTE_OPTIONS = [['1h', 'For 1 hour'], ['8h', 'For 8 hours'], ['1d', 'For 1 day'], ['1w', 'For 1 week'], ['forever', 'Until I turn it back on']];
+
+/** The bell in a chat's header: mute for a while, or unmute */
+function MuteButton({ id, muted, onChange }) {
+  const { notify } = useData();
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', away); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  const mute = async (key) => {
+    setOpen(false);
+    try { const r = await api.post(`/messages/${id}/mute`, { for: key }); onChange(r.muted); notify(t('Chat muted. You won’t get notifications for it.')); } catch (err) { notify(err.message); }
+  };
+  const unmute = async () => {
+    try { await api.del(`/messages/${id}/mute`); onChange(null); notify(t('Chat unmuted')); } catch (err) { notify(err.message); }
+  };
+  if (muted) {
+    return <button type="button" className="btn sm dm-muted" onClick={unmute} title={t('Unmute')}><Icon name="bellOff" size={14} /> {mutedText(muted)} · {t('Unmute')}</button>;
+  }
+  return (
+    <span className="menu-wrap" ref={ref}>
+      <button type="button" className="icon-btn" onClick={() => setOpen((v) => !v)} aria-label={t('Mute this chat')} title={t('Mute this chat')} aria-expanded={open}><Icon name="bell" size={17} /></button>
+      {open && (
+        <span className="people-menu dm-mute-menu" role="menu">
+          <span className="dm-mute-h">{t('Mute notifications')}</span>
+          {MUTE_OPTIONS.map(([k, label]) => <button key={k} type="button" role="menuitem" onClick={() => mute(k)}>{t(label)}</button>)}
+        </span>
+      )}
+    </span>
+  );
+}
+
 const when = (iso) => {
   if (!iso) return '';
   const d = new Date(iso);
@@ -56,10 +100,10 @@ export default function Messages() {
                 <Link key={c.id} to={`/messages/${c.id}`} className={`dm-item ${c.id === id ? 'on' : ''} ${c.unread ? 'unread' : ''}`}>
                   <Face person={c.person} size={40} />
                   <span className="dm-item-text">
-                    <span className="dm-item-top"><b data-no-translate>{c.person.name}</b><span className="dm-when">{when(c.lastAt)}</span></span>
+                    <span className="dm-item-top"><b data-no-translate>{c.person.name}</b>{c.muted && <Icon name="bellOff" size={12} />}<span className="dm-when">{when(c.lastAt)}</span></span>
                     <span className="dm-last" data-no-translate>{c.lastFromMe ? `${t('You')}: ` : ''}{c.lastText}</span>
                   </span>
-                  {c.unread && <span className="dm-dot" aria-label={t('Unread')} />}
+                  {c.unread && <span className={`dm-dot ${c.muted ? 'muted' : ''}`} aria-label={t('Unread')} />}
                 </Link>
               ))}
         </div>
@@ -175,7 +219,9 @@ function Conversation({ id, onChanged }) {
   let lastDay = '';
   return (
     <>
-      <Header person={info.person} sub={info.contact ? t('Contact') : info.status === 'request' ? (info.incoming ? t('Message request') : t('Request sent')) : ''} />
+      <Header person={info.person} sub={info.contact ? t('Contact') : info.status === 'request' ? (info.incoming ? t('Message request') : t('Request sent')) : ''}>
+        {!(info.status === 'request' && info.incoming) && <MuteButton id={id} muted={info.muted} onChange={(m) => { setInfo({ ...info, muted: m }); onChanged(); }} />}
+      </Header>
       <div className="dm-scroll gchat-list" ref={box} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
         {msgs === null ? <div className="chat-loading"><span className="thinking"><i /><i /><i /></span></div>
           : msgs.map((m, i) => {

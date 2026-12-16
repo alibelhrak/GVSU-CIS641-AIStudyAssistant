@@ -33,6 +33,12 @@ const PENDING_MAX = 3;       // messages someone can send before the other perso
 const DAY = 24 * 3600 * 1000;
 const sentRecently = new Map();   // per sender: timestamps of messages in the last minute (no flooding)
 
+/** Until when `me` muted this chat (a Date in the future), or null */
+const mutedUntil = (t, me) => {
+  const m = (t.muted || []).find((x) => str(x.user) === str(me));
+  return m && new Date(m.until) > new Date() ? m.until : null;
+};
+const FOREVER = new Date('9999-12-31T00:00:00Z');
 const other = (t, me) => t.users.find((u) => str(u) !== str(me));
 const isIncomingRequest = (t, me) => t.status === 'request' && str(t.requester) !== str(me);
 
@@ -67,20 +73,21 @@ async function summaries(me, threads) {
       person: { id: str(other(t, me)), name: o?.name || 'Former member', avatar: o?.avatar || '' },
       lastText: t.lastText, lastAt: t.lastAt, lastFromMe: str(t.lastFrom) === str(me),
       unread: Boolean(t.lastFrom && str(t.lastFrom) !== str(me) && (!seen || new Date(seen) < new Date(t.lastAt))),
+      muted: mutedUntil(t, me),
     };
   });
 }
 
 async function unreadCount(me) {
-  const threads = await DmThread.find({ users: me, lastFrom: { $ne: null } }).select('lastAt lastFrom status requester users').sort({ lastAt: -1 }).limit(200).lean();
-  return (await summaries(me, threads)).filter((x) => x.unread).length;
+  const threads = await DmThread.find({ users: me, lastFrom: { $ne: null } }).select('lastAt lastFrom status requester users muted').sort({ lastAt: -1 }).limit(200).lean();
+  return (await summaries(me, threads)).filter((x) => x.unread && !x.muted).length;   // muted chats don't count
 }
 
 r.get('/', h(async (req, res) => {
   const me = req.userId;
   const threads = await DmThread.find({ users: me }).sort({ lastAt: -1 }).limit(200).lean();
   const all = await summaries(me, threads);
-  res.json({ chats: all.filter((x) => !x.incoming), requests: all.filter((x) => x.incoming), unread: all.filter((x) => x.unread).length });
+  res.json({ chats: all.filter((x) => !x.incoming), requests: all.filter((x) => x.incoming), unread: all.filter((x) => x.unread && !x.muted).length });
 }));
 
 r.get('/unread', h(async (req, res) => { res.json({ unread: await unreadCount(req.userId) }); }));
@@ -122,7 +129,8 @@ async function post(req, t, text, { fresh = false } = {}) {
   await t.save();
   await ChatRead.updateOne({ kind: 'dm', ref: t._id, user: me }, { $set: { at: new Date() } }, { upsert: true });
   // A request emails once a day; open chats and later request messages get a push notification
-  notifyDirectMessage({ toId: to, fromId: me, threadId: t._id, text, request: emailNow });
+  // …unless they muted this chat (a request is never muted: they haven't accepted it yet)
+  if (!mutedUntil(t, to)) notifyDirectMessage({ toId: to, fromId: me, threadId: t._id, text, request: emailNow });
   return { thread: str(t._id), status: t.status, fresh, message: messageView(m.toObject(), new Map([[str(me), mine]]), me) };
 }
 
@@ -185,6 +193,24 @@ r.delete('/:id/messages/:mid', h(async (req, res) => {
   const last = await DirectMessage.findOne({ thread: t._id }).sort({ createdAt: -1 }).lean();
   await DmThread.updateOne({ _id: t._id }, { $set: { lastText: last?.text.slice(0, 140) || '', lastFrom: last?.user || null, ...(last ? { lastAt: last.createdAt } : {}) } });
   res.json({ ok: true });
+}));
+
+// Mute: { for: '1h' | '8h' | '1w' | 'forever' }; unmute: DELETE
+const MUTE_FOR = { '1h': 3600e3, '8h': 8 * 3600e3, '1d': 24 * 3600e3, '1w': 7 * 24 * 3600e3 };
+r.post('/:id/mute', h(async (req, res) => {
+  const t = await myThread(req);
+  const key = String(req.body?.for || 'forever');
+  if (key !== 'forever' && !MUTE_FOR[key]) throw new HttpError(400, 'Choose how long to mute');
+  const until = key === 'forever' ? FOREVER : new Date(Date.now() + MUTE_FOR[key]);
+  t.muted = [...(t.muted || []).filter((x) => str(x.user) !== str(req.userId)), { user: req.userId, until }];
+  await t.save();
+  res.json({ muted: until });
+}));
+r.delete('/:id/mute', h(async (req, res) => {
+  const t = await myThread(req);
+  t.muted = (t.muted || []).filter((x) => str(x.user) !== str(req.userId));
+  await t.save();
+  res.json({ muted: null });
 }));
 
 r.post('/:id/accept', h(async (req, res) => {
