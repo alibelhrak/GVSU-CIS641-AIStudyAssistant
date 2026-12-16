@@ -1339,3 +1339,27 @@ html[data-density="compact"] input[type=date],html[data-density="compact"] input
   .dm-back{display:grid}
   .dm-scroll{padding:12px}
 }
+
+/* Dashboard: "How to use StudyPilot" tips with GIFs */
+.tips{display:grid;gap:14px}
+.tips-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tips-head .card-title{margin:0}
+.tips-show{justify-self:center;display:inline-flex;gap:6px;align-items:center;color:var(--muted)}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.tip{display:grid;grid-template-rows:auto 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);transition:box-shadow .2s,transform .2s}
+.tip:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
+.tip-gif{position:relative;display:block;padding:0;border:0;border-bottom:1px solid var(--line);background:var(--surface-2);cursor:zoom-in;aspect-ratio:560/479;overflow:hidden}
+.tip-gif img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.tip-zoom{position:absolute;right:8px;top:8px;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;background:rgba(0,0,0,.55);color:#fff;opacity:0;transition:opacity .2s}
+.tip-gif:hover .tip-zoom,.tip-gif:focus-visible .tip-zoom{opacity:1}
+.tip-body{display:grid;align-content:start;gap:8px;padding:12px 14px 14px}
+.tip-body h4{margin:0;display:flex;align-items:center;gap:8px;font-size:.95rem}
+.tip-icon{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
+.tip-body ol{margin:0;padding-inline-start:18px;display:grid;gap:3px;font-size:.84rem;color:var(--muted)}
+.tip-go{justify-self:start;display:inline-flex;align-items:center;gap:5px;font-size:.84rem;font-weight:600;color:var(--accent);text-decoration:none;margin-top:2px}
+.tip-go:hover{text-decoration:underline}
+.tip-modal{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:24px;background:rgba(15,15,15,.6);animation:fade .15s}
+.tip-modal figure{margin:0;width:min(900px,94vw);display:grid;gap:10px;background:var(--surface);border-radius:14px;padding:12px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.tip-modal img{width:100%;height:auto;border-radius:8px;display:block}
+.tip-modal figcaption{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 4px}
+@keyframes fade{from{opacity:0}to{opacity:1}}

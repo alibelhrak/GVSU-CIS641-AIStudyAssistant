@@ -85,6 +85,7 @@ Built for **CIS 641 (Software Engineering)** at Grand Valley State University.
 
 ## What's new
 
+- **Tips on the Dashboard (December 2026):** six short animations at the bottom of the Dashboard show how to import from Blackboard, plan your week, use Ask AI, take notes, make a study group and message a classmate. Click one to watch it larger, or hide the tips.
 - **Messages (December 2026):** private chats from any profile. Messages from people who aren't your contacts arrive as message requests, by email too, and wait in a Requests tab until you accept.
 - **Connect Blackboard (December 2026):** import all your courses, assignments, quizzes and exams from Blackboard with your calendar link, kept up to date automatically (Courses page, or the dashboard on a new account).
 - **Ask AI reads whole files (December 2026):** attach a PDF, slide deck, Word or Excel file of up to about 250 pages. The whole file is read; for each question the AI gets the most relevant passages (or pieces spread over the whole file for *summarize*, *quiz me* or *study guide*, and always the page or slide you name), and it says which page or slide its answer comes from. Files stay available for the whole conversation, also after you reopen a saved chat.
