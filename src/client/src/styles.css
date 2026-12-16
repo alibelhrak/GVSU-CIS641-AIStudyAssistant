@@ -1159,3 +1159,82 @@ img.avatar,img.set-avatar{object-fit:cover;padding:0;background:var(--surface-2)
 .profile-form textarea:focus{outline:none;border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px var(--accent-soft)}
 .check-row input[type=checkbox]{width:16px;height:16px;min-height:0;padding:0;flex:none;accent-color:var(--accent)}
 .person-link{align-content:start}
+
+/* =========================================================================
+   Design refresh (Dec 2026): calmer, Notion + macOS feel, more flexible
+   - compact page headers (icon beside the title)
+   - Notes and Ask AI fill the window edge to edge, like Apple Notes
+   - Settings → Appearance → Layout: Spacing (comfortable/compact) and Page width (centered/full)
+   ========================================================================= */
+html[data-font="system"]{--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+.font-grid{grid-template-columns:repeat(auto-fill,minmax(108px,1fr))}
+
+/* Light theme: warmer, softer neutrals and lighter lines */
+html[data-theme="light"],html:not([data-theme]){--sidebar:#f8f8f7;--surface-2:#f3f3f1;--line:rgba(55,53,47,.1);--line-strong:rgba(55,53,47,.18)}
+.sidebar{border-right-color:var(--line)}
+
+/* Sidebar: denser and calmer, like Notion / Finder */
+.sidebar{padding:8px 8px;gap:4px}
+.workspace{padding:6px 8px}
+.avatar{width:26px;height:26px;border-radius:7px;font-size:.8rem;box-shadow:none}
+.side-link,.side-course{padding:5px 10px;min-height:30px;font-size:.875rem}
+.side-link svg{width:17px;height:17px}
+.side-link.active{background:var(--hover);color:var(--fg)}
+.side-link.active::before{left:-8px;top:8px;bottom:8px}
+.side-section{margin-top:12px}
+.count{min-width:18px;height:18px;font-size:.66rem}
+
+/* Page frame and width */
+.page{max-width:1180px;padding:32px 44px 72px}
+html[data-width="full"] .page{max-width:none}
+html[data-width="full"] .page{padding-inline:clamp(24px,3vw,56px)}
+
+/* Page header: icon next to the title, one quiet line under it */
+.page-head{grid-template-columns:auto minmax(0,1fr);column-gap:14px;row-gap:2px;align-items:center;margin-bottom:24px}
+.page-head .page-emoji{grid-row:span 2;font-size:2.25rem;margin:0;width:52px;height:52px;display:grid;place-items:center;border-radius:14px;background:var(--surface-2)}
+.page-head img.page-emoji{padding:6px;object-fit:contain}
+.page-head h1{font-size:1.75rem;font-weight:750;letter-spacing:-.022em;line-height:1.2}
+.page-head .muted{font-size:.9rem;max-width:72ch}
+
+/* Cards: quieter borders, lift only a little on hover */
+.panel{border-radius:12px;padding:18px 20px;border-color:var(--line)}
+.panel:hover{box-shadow:0 1px 2px rgba(15,15,15,.03),0 6px 18px rgba(15,15,15,.04)}
+[data-theme="dark"] .panel,[data-theme="midnight"] .panel{background:var(--surface)}
+.card-title{font-size:.95rem}
+.btn{border-radius:8px}
+.btn.primary{box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.btn.primary:hover{box-shadow:0 2px 8px var(--accent-soft)}
+input:not([type]),input[type=text],input[type=email],input[type=password],input[type=date],input[type=time],input[type=number],input[type=url],input[type=search],select{border-radius:8px}
+
+/* Compact spacing */
+html[data-density="compact"] body{font-size:.875rem}
+html[data-density="compact"] .page{padding-top:22px;padding-bottom:48px}
+html[data-density="compact"] .page-head{margin-bottom:16px}
+html[data-density="compact"] .page-head .page-emoji{width:40px;height:40px;font-size:1.7rem;border-radius:11px}
+html[data-density="compact"] .page-head h1{font-size:1.45rem}
+html[data-density="compact"] .view,html[data-density="compact"] .col,html[data-density="compact"] .grid2{gap:12px}
+html[data-density="compact"] .panel{padding:13px 15px;gap:10px;border-radius:10px}
+html[data-density="compact"] .side-link,html[data-density="compact"] .side-course{min-height:27px;padding:3px 10px}
+html[data-density="compact"] .btn{padding:6px 12px}
+html[data-density="compact"] input:not([type]),html[data-density="compact"] input[type=text],html[data-density="compact"] input[type=email],
+html[data-density="compact"] input[type=date],html[data-density="compact"] input[type=number],html[data-density="compact"] select{min-height:32px;padding-block:5px}
+
+/* Notes and Ask AI: the page is the workspace (no floating box, no page title) */
+@media (min-width:901px){
+  .page.page-notes,.page.page-chat{max-width:none;padding:0;animation:none}
+  .page-chat .page-head{display:none}
+}
+.page.page-notes{max-width:none}
+
+@media (max-width:900px){
+  .page{padding:20px 16px 56px}
+  .page-head .page-emoji{width:44px;height:44px;font-size:1.8rem}
+  .page-head h1{font-size:1.45rem}
+  .page-head .muted{font-size:.86rem}
+}
+/* Course cards: their own stats strip (the landing page's .stats used to leak in and overflow) */
+.courses{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.course .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.course .stats div{padding:10px 4px;border-left:1px solid var(--line);text-align:center;font-size:.74rem;color:var(--muted);display:block;line-height:1.3}
+.course .stats div:first-child{border-left:0}
+.course .stats b{display:block;font-size:1.15rem;color:var(--fg);letter-spacing:-.01em;margin-bottom:2px}

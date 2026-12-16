@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { api } from './api.js';
 import { useAuth } from './auth.jsx';
-import { ACCENTS, FONTS, SIZES, THEMES, loadFont, useTheme } from './theme.jsx';
+import { ACCENTS, FONTS, SIZES, DENSITIES, WIDTHS, THEMES, loadFont, useTheme } from './theme.jsx';
 import { LANGS, getLang, locale, setLang, t } from './i18n.jsx';
 import { Icon } from '../icons.jsx';
 import { DeleteAccount } from '../pages/Privacy.jsx';
@@ -254,6 +254,13 @@ function Appearance() {
         <Segmented label="Text size" options={SIZES} value={prefs.size} onChange={(v) => setPref('size', v)} />
       </Row>
       <p className="set-preview">The quick brown fox studies for the midterm.</p>
+      <h3 className="set-h">Layout</h3>
+      <Row title="Spacing" desc="Compact fits more on the screen; Comfortable is roomier." stack>
+        <Segmented label="Spacing" options={DENSITIES} value={prefs.density} onChange={(v) => setPref('density', v)} />
+      </Row>
+      <Row title="Page width" desc="Keep pages centered, or use the whole window (great on big screens)." stack>
+        <Segmented label="Page width" options={WIDTHS} value={prefs.width} onChange={(v) => setPref('width', v)} />
+      </Row>
       <Row title="Code theme" desc="Colors of code blocks in your notes.">
         <select className="set-input" value={prefs.codeTheme} onChange={(e) => setPref('codeTheme', e.target.value)} aria-label="Code theme">
           {CODE_THEMES.map((th) => <option key={th.id} value={th.id}>{th.id === 'auto' ? t(th.label) : th.label}</option>)}

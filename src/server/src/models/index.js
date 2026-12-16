@@ -73,7 +73,9 @@ export const User = model('User', new Schema({
   prefs: {
     theme: { type: String, enum: ['system', 'light', 'dark', 'paper', 'midnight'] },
     accent: { type: String, enum: ['blue', 'purple', 'green', 'orange', 'pink'] },
-    font: { type: String, enum: ['default', 'serif', 'mono', 'readable'] },
+    font: { type: String, enum: ['default', 'system', 'serif', 'mono', 'readable'] },
+    density: { type: String, enum: ['comfy', 'compact'] },   // spacing: roomy, or more on screen
+    width: { type: String, enum: ['normal', 'full'] },       // pages centered, or using the whole window
     size: { type: String, enum: ['s', 'm', 'l', 'xl'] },
     motion: { type: String, enum: ['system', 'reduce'] },
     weekStart: { type: String, enum: ['mon', 'sun'] },

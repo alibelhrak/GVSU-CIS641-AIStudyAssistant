@@ -18,6 +18,7 @@ export const ACCENTS = [
 ];
 
 export const FONTS = [
+  { id: 'system', label: 'System (SF / Segoe)', family: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif' },
   { id: 'default', label: 'Default', family: '"Inter", ui-sans-serif, system-ui, sans-serif' },
   { id: 'serif', label: 'Serif', family: '"Lora", Georgia, "Times New Roman", serif', css: 'Lora:ital,wght@0,400;0,500;0,600;0,700;1,400' },
   { id: 'mono', label: 'Mono', family: '"JetBrains Mono", ui-monospace, Menlo, monospace', css: 'JetBrains+Mono:wght@400;500;700' },
@@ -30,7 +31,9 @@ export const SIZES = [
   { id: 'xl', label: 'Extra large' },
 ];
 /** Other preferences, with their defaults */
-const PREF_DEFAULTS = { font: 'default', size: 'm', motion: 'system', weekStart: 'mon', startPage: 'dashboard', codeTheme: 'auto', codeAI: 'on' };
+export const DENSITIES = [{ id: 'comfy', label: 'Comfortable' }, { id: 'compact', label: 'Compact' }];
+export const WIDTHS = [{ id: 'normal', label: 'Centered' }, { id: 'full', label: 'Full width' }];
+const PREF_DEFAULTS = { font: 'default', size: 'm', density: 'comfy', width: 'normal', motion: 'system', weekStart: 'mon', startPage: 'dashboard', codeTheme: 'auto', codeAI: 'on' };
 
 /** Load a font from Google Fonts the first time it is picked */
 export function loadFont(id) {
@@ -77,7 +80,9 @@ export function ThemeProvider({ children }) {
     html.dataset.font = prefs.font;
     html.dataset.size = prefs.size;
     html.dataset.motion = prefs.motion;
-  }, [prefs.font, prefs.size, prefs.motion]);
+    html.dataset.density = prefs.density;
+    html.dataset.width = prefs.width;
+  }, [prefs.font, prefs.size, prefs.motion, prefs.density, prefs.width]);
 
   // Fade colors smoothly only while switching, so normal hovers stay snappy
   const fade = () => {

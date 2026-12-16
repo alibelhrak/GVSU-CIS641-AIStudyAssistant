@@ -1136,3 +1136,14 @@ a.nb-bookmark img{flex:none;width:min(220px,32%);object-fit:cover;border-inline-
 /* A table whose columns all have widths (an imported sheet, or columns you dragged) keeps them and scrolls sideways,
    like a spreadsheet, instead of squeezing every column into the page */
 .note-page .bn-editor [data-content-type="table"] table[style*=" width:"],.note-page .bn-editor [data-content-type="table"] table[style^="width:"]{width:max-content !important}
+
+/* Design refresh: Notes fills the window edge to edge (Apple Notes / Notion) */
+.page.page-notes{padding:0;max-width:none}
+.notes{height:100dvh;min-height:0;border:0;border-radius:0;animation:none}
+.notes-side{background:var(--sidebar);border-right:1px solid var(--line)}
+@media (display-mode: standalone){.notes{height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}
+@media (max-width:900px){
+  .page.page-notes{padding:0}
+  .notes{height:calc(100dvh - 53px - env(safe-area-inset-top) - env(safe-area-inset-bottom));border-radius:0}
+}
+html[data-width="full"] .note-page:not(.wide){max-width:980px}

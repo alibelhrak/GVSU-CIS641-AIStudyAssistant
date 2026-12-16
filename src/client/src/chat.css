@@ -239,3 +239,9 @@
 .att-act{grid-column:1 / -1;justify-self:start;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:7px;border:1px solid var(--line);background:var(--surface);
   color:var(--accent);font:inherit;font-size:.74rem;font-weight:600;cursor:pointer;white-space:nowrap}
 .att-act:hover{background:var(--accent-soft)}
+
+/* Design refresh: Ask AI fills the window like Notes */
+@media (min-width:901px){
+  .chat{height:100dvh;min-height:0;border:0;border-radius:0;background:var(--bg);animation:none}
+}
+@media (display-mode: standalone) and (min-width:901px){.chat{height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}

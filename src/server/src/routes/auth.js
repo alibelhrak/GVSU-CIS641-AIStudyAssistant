@@ -247,7 +247,9 @@ r.get('/me', requireAuth, h(async (req, res) => {
 const PREF_VALUES = {
   theme: ['system', 'light', 'dark', 'paper', 'midnight'],
   accent: ['blue', 'purple', 'green', 'orange', 'pink'],
-  font: ['default', 'serif', 'mono', 'readable'],
+  font: ['default', 'system', 'serif', 'mono', 'readable'],
+  density: ['comfy', 'compact'],
+  width: ['normal', 'full'],
   size: ['s', 'm', 'l', 'xl'],
   motion: ['system', 'reduce'],
   weekStart: ['mon', 'sun'],
