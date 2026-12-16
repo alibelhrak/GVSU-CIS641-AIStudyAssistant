@@ -20,6 +20,8 @@
   ·
   <a href="#16-find-classmates">People</a>
   ·
+  <a href="#17-import-from-blackboard">Blackboard</a>
+  ·
   <a href="src/README.md">Developer guide</a>
   ·
   <a href="docs/software_requirements_specification_final.md">Requirements</a>
@@ -343,6 +345,14 @@ Change a property's type or options from its column menu: **Select** and **Statu
 ### 16. Find classmates
 
 Click **People** in the sidebar. Click **Edit profile** to add your major, year and a few words about yourself (your name and picture are changed in Settings › Account). Under **People you may know** you see classmates from your school (the same school email, so mail.gvsu.edu and gvsu.edu count as one school), people in your study groups and contacts of your contacts, each with the reason. Click **Add**: they get an email and a notification, and choose **Accept** or **Decline** (in their 🔔 Inbox or on the People page). Search by name, or type someone's exact email. Open anyone's profile to see what you have in common, **Invite to a group** or **Block** them. In **Edit profile** you can hide your profile from people at your school and choose whether your course codes show.
+
+### 17. Import from Blackboard
+
+Open **Courses** (or the Dashboard on a new account) and click **Connect Blackboard**. In Blackboard, open **Calendar**, click **⚙ Calendar settings**, then **Share calendar**, and copy the link (it ends in `.ics`). Paste it and click **Import my courses**: your courses and every assignment, quiz, exam and project are added. StudyPilot reads the link again every few hours (or when you press **Sync now**), adds new deadlines and moves changed ones. **Disconnect** stops the updates and keeps what was imported. Canvas and Moodle calendar links work the same way.
+
+### 18. Send a message
+
+Open someone's profile on the **People** page and click **Message**. If you are contacts, the chat starts right away. If not, your message is a **message request**: they get an email and find it under **Messages › Requests**, where they **Accept**, reply, or **Delete** it. You can send up to 3 messages until they answer.
 
 ## How the AI works
 

@@ -309,6 +309,48 @@ function TogetherShowcase() {
   );
 }
 
+const BB_STEPS = [1400, 1600, 700, 700, 700, 700, 2600];
+const BB_ITEMS = [
+  ['CIS 641', '#2383e2', 'Homework 5', 'Assignment', 'Thu'],
+  ['MATH 201', '#e0782e', 'Midterm exam', 'Exam', 'Jan 20'],
+  ['STA 610', '#2f9e6f', 'Quiz 4: regression', 'Quiz', 'Fri'],
+  ['CIS 641', '#2383e2', 'Final project report', 'Project', 'Dec 22'],
+];
+
+/** Import from Blackboard: paste the link, then the deadlines arrive one by one */
+function BlackboardShowcase() {
+  const step = useLoop(BB_STEPS);
+  const link = 'https://mybb.gvsu.edu/…/learn.ics';
+  return (
+    <div className="sc-window sc-bb" aria-hidden="true">
+      <div className="pv-bar"><span className="pv-dot" /><span className="pv-dot" /><span className="pv-dot" /><span className="pv-url">Courses</span></div>
+      <div className="sc-bb-body">
+        <div className="sc-bb-card">
+          <span className="sc-bb-logo"><Icon name="link" size={16} /></span>
+          <span className="sc-bb-text"><b>{step >= 2 ? t('Connected to Blackboard') : t('Import everything from Blackboard')}</b>
+            <em>{step >= 2 ? t('{n} deadlines · updated just now', { n: Math.min(step - 1, 4) }) : t('Paste your calendar link')}</em></span>
+        </div>
+        {step < 2 && (
+          <div className="sc-bb-paste">
+            <span className="sc-bb-input">{step >= 1 ? link : <i className="sc-bb-caret" />}</span>
+            <span className={`sc-bb-btn ${step === 1 ? 'press' : ''}`}>{t('Import my courses')}</span>
+          </div>
+        )}
+        <div className="sc-bb-list">
+          {BB_ITEMS.map(([code, color, title, type, due], k) => step >= k + 2 && (
+            <div key={title} className="sc-bb-item">
+              <i style={{ background: color }} />
+              <span><b>{code}</b> · {t(title)}</span>
+              <em className={`sc-bb-type t-${type.toLowerCase()}`}>{t(type)}</em>
+              <span className="sc-bb-due">{t(due)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const PEOPLE_STEPS = [1600, 1800, 2200, 2800];
 const PEOPLE = [
   { n: 'Sara Lee', c: '#e03131', m: 'Computer Science · Junior', r: 'In CIS 641 with you' },
@@ -372,7 +414,7 @@ function AppPreview() {
           <div className="pv-side">
             <div className="pv-ws"><span className="pv-avatar">A</span><span className="pv-ws-text"><b>Ali's Study Space</b><em>ali@mail.gvsu.edu</em></span></div>
             {[['search', 'Search'], ['bell', 'Inbox', 2], ['home', 'Dashboard', 3], ['book', 'Courses'], ['check', 'Assignments & Exams', 4],
-              ['calendar', 'Study Schedule'], ['clip', 'Materials'], ['note', 'Notes'], ['users', 'Study groups'], ['user', 'People'], ['chat', 'Ask AI']].map(([icon, label, n]) => (
+              ['calendar', 'Study Schedule'], ['clip', 'Materials'], ['note', 'Notes'], ['users', 'Study groups'], ['mail', 'Messages', 1], ['user', 'People'], ['chat', 'Ask AI']].map(([icon, label, n]) => (
               <div key={label} className={`pv-nav ${label === 'Dashboard' ? 'on' : ''}`}><Icon name={icon} size={14} /><span className="pv-nav-label">{t(label)}</span>{n && <span className="pv-count">{n}</span>}</div>
             ))}
             <p className="pv-label">{t('My courses')}</p>
@@ -418,7 +460,9 @@ const FEATURES = [
   { icon: 'spark', title: 'AI recommendations', text: 'Get told which course to focus on next, with a ready-made plan you can accept in one click.' },
   { icon: 'database', title: 'Databases', text: 'Track assignments or readings as a table, a board you drag cards across, a calendar or a gallery.', hot: true },
   { icon: 'users', title: 'Study groups', text: 'A group chat, shared deadlines and pages, and Zoom meetings. Classmates join when they accept your invitation.', hot: true },
-  { icon: 'user', title: 'People', text: 'A profile, classmates from your school you may know, and contacts you can invite to a group in one click.', hot: true },
+  { icon: 'link', title: 'Import from Blackboard', text: 'Paste your Blackboard calendar link once: every course, assignment, quiz and exam is added and kept up to date.', hot: true },
+  { icon: 'user', title: 'People', text: 'A profile, classmates from your school you may know, and contacts you can invite to a group in one click.' },
+  { icon: 'mail', title: 'Messages', text: 'Private chats with classmates. People who aren’t your contacts send a request, by email too, that you accept or delete.', hot: true },
   { icon: 'comment', title: 'Comments & suggested edits', text: 'Edit pages together live, talk about any sentence, and review suggestions before they change your page.' },
   { icon: 'play', title: 'Code that runs', text: 'Write Python, JavaScript, SQL or HTML in your notes and run it right there, with VS Code shortcuts and AI completions.' },
   { icon: 'folder', title: 'Folders and course groups', text: 'Pages sort themselves by course. Drag them into your own folders, like "Midterm prep".' },
@@ -492,6 +536,7 @@ export default function Landing() {
             <a href="#notes">Notes</a>
             <a href="#databases">Databases</a>
             <a href="#together">Together</a>
+            <a href="#blackboard">Blackboard</a>
             <a href="#people">People</a>
             <a href="#code">Code</a>
             <a href="#how">How the AI works</a>
@@ -510,7 +555,7 @@ export default function Landing() {
 
       <section className="hero lp-wrap" id="top">
         <div className="hero-glow" aria-hidden="true" />
-        <a className="eyebrow new-pill" href="#ask-ai" data-reveal><b>New</b><span>Ask AI reads whole PDFs and slides · People</span><Icon name="arrow" size={13} /></a>
+        <a className="eyebrow new-pill" href="#blackboard" data-reveal><b>New</b><span>Import from Blackboard · Messages</span><Icon name="arrow" size={13} /></a>
         <h1 data-reveal>Know exactly<br /><span className="grad">what to study next.</span></h1>
         <p className="hero-sub" data-reveal>
           Courses, deadlines, study sessions, notes and an AI study coach in one place. The assistant looks at what is due
@@ -613,16 +658,32 @@ export default function Landing() {
         <div data-reveal style={{ transitionDelay: '.1s' }}><TogetherShowcase /></div>
       </section>
 
+      <section className="lp-section lp-wrap showcase flip" id="blackboard">
+        <div className="sc-text" data-reveal>
+          <span className="eyebrow"><Icon name="link" size={14} /> Import from Blackboard</span>
+          <h2>Your whole semester, set up in one minute.</h2>
+          <p className="muted">No typing courses and deadlines by hand. Paste your Blackboard calendar link once, and StudyPilot does the rest.</p>
+          <ul className="sc-list">
+            <li><Icon name="book" size={16} /><span><b>Every course</b> is created with its real name: "CIS 641 · Intro to Systems Engineering".</span></li>
+            <li><Icon name="check" size={16} /><span><b>Every assignment, quiz, exam and project</b> is added with its due date, in your time zone.</span></li>
+            <li><Icon name="refresh" size={16} /><span><b>Kept up to date:</b> new deadlines appear and moved ones change by themselves, every few hours. Nothing is added twice.</span></li>
+            <li><Icon name="shield" size={16} /><span><b>Private:</b> your link is stored encrypted and only due dates are read. Canvas and Moodle links work too.</span></li>
+          </ul>
+        </div>
+        <div data-reveal style={{ transitionDelay: '.1s' }}><BlackboardShowcase /></div>
+      </section>
+
       <section className="lp-section lp-wrap showcase" id="people">
         <div className="sc-text" data-reveal>
           <span className="eyebrow"><Icon name="user" size={14} /> People</span>
-          <h2>Find your classmates in one place.</h2>
+          <h2>Find your classmates, and message them.</h2>
           <p className="muted">Everyone gets a profile. StudyPilot suggests people from your school, your study groups and your contacts' contacts.</p>
           <ul className="sc-list">
             <li><Icon name="user" size={16} /><span><b>Your profile:</b> picture, major, year and a few words about what you study.</span></li>
             <li><Icon name="spark" size={16} /><span><b>People you may know,</b> with the reason: "In CIS 641 with you", "In Team X", "2 mutual contacts".</span></li>
             <li><Icon name="mail" size={16} /><span><b>Add them:</b> they get an email and a notification, and accept or decline.</span></li>
             <li><Icon name="users" size={16} /><span><b>Contacts</b> can be invited to a study group in one click.</span></li>
+            <li><Icon name="chat" size={16} /><span><b>Messages:</b> chat privately with reactions and "Seen". Someone who isn't your contact sends a <b>message request</b> (by email too) that you accept or delete.</span></li>
             <li><Icon name="shield" size={16} /><span><b>You stay in control:</b> hide your profile, choose whether your courses show, and block anyone.</span></li>
           </ul>
         </div>

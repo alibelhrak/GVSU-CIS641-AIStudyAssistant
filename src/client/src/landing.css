@@ -446,3 +446,26 @@
 .pv-hello{display:flex;align-items:center;gap:10px}
 .pv-hello-icon{width:34px;height:34px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center;font-size:1.15rem}
 .pv-float.f2{bottom:auto;top:64%;left:26%}
+
+/* Import from Blackboard showcase */
+.sc-bb-body{height:360px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.sc-bb-card{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px}
+.sc-bb-logo{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
+.sc-bb-text{display:grid;min-width:0}
+.sc-bb-text b{font-size:.82rem}
+.sc-bb-text em{font-style:normal;font-size:.7rem;color:var(--muted)}
+.sc-bb-paste{display:flex;gap:8px;align-items:center}
+.sc-bb-input{flex:1;min-width:0;height:32px;display:flex;align-items:center;padding:0 10px;border-radius:8px;background:var(--surface-2);font-family:ui-monospace,monospace;font-size:.68rem;white-space:nowrap;overflow:hidden;animation:sc-in .3s var(--ease) both}
+.sc-bb-caret{width:1.5px;height:14px;background:var(--accent);animation:blink 1s steps(2) infinite}
+.sc-bb-btn{flex:none;height:32px;display:grid;place-items:center;padding:0 12px;border-radius:8px;background:var(--accent);color:var(--accent-ink,#fff);font-size:.72rem;font-weight:700;transition:transform .15s}
+.sc-bb-btn.press{transform:scale(.95)}
+.sc-bb-list{display:grid;gap:6px}
+.sc-bb-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--line);border-radius:9px;font-size:.74rem;animation:sc-in .35s var(--ease) both}
+.sc-bb-item > i{width:8px;height:8px;border-radius:50%}
+.sc-bb-item span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-bb-type{font-style:normal;font-size:.62rem;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--surface-2);color:var(--muted)}
+.sc-bb-type.t-exam{background:rgba(224,62,62,.12);color:#d44c47}
+.sc-bb-type.t-quiz{background:rgba(245,159,0,.14);color:#b7791f}
+.sc-bb-type.t-project{background:rgba(112,72,232,.12);color:#7048e8}
+.sc-bb-due{font-size:.68rem;color:var(--muted);font-weight:600}
+@keyframes blink{50%{opacity:0}}
