@@ -167,6 +167,31 @@ const T = {
   },
   untitled: { en: 'Untitled', fr: 'Sans titre', es: 'Sin título', ar: 'بلا عنوان', zh: '无标题', hi: 'बिना शीर्षक' },
 };
+T.contactSubject = {
+  en: '{from} wants to add you on StudyPilot',
+  fr: '{from} veut vous ajouter sur StudyPilot',
+  es: '{from} quiere agregarte en StudyPilot',
+  ar: 'يريد {from} إضافتك على StudyPilot',
+  zh: '{from} 想在 StudyPilot 上添加你',
+  hi: '{from} आपको StudyPilot पर जोड़ना चाहते हैं',
+};
+T.contactBody = {
+  en: 'When you accept, you become contacts: you can see each other\'s email and invite each other to study groups.',
+  fr: 'Si vous acceptez, vous devenez contacts : vous voyez l’e-mail de l’autre et pouvez vous inviter dans des groupes d’étude.',
+  es: 'Si aceptas, serán contactos: podrán ver el correo del otro e invitarse a grupos de estudio.',
+  ar: 'عند القبول تصبحان جهتي اتصال: يرى كل منكما بريد الآخر ويمكنكما دعوة بعضكما إلى مجموعات الدراسة.',
+  zh: '接受后你们将成为联系人：可以看到彼此的邮箱，并互相邀请加入学习小组。',
+  hi: 'स्वीकार करने पर आप संपर्क बन जाएंगे: एक-दूसरे का ईमेल देख सकेंगे और स्टडी ग्रुप में आमंत्रित कर सकेंगे।',
+};
+T.contactWhy = {
+  en: 'You got this email because {from} sent you a contact request on StudyPilot. If you don\'t know them, decline it or block them on their profile.',
+  fr: 'Vous recevez cet e-mail car {from} vous a envoyé une demande de contact sur StudyPilot. Si vous ne le connaissez pas, refusez-la ou bloquez cette personne depuis son profil.',
+  es: 'Recibes este correo porque {from} te envió una solicitud de contacto en StudyPilot. Si no le conoces, recházala o bloquéale desde su perfil.',
+  ar: 'وصلك هذا البريد لأن {from} أرسل لك طلب تواصل على StudyPilot. إن لم تكن تعرفه، ارفض الطلب أو احظره من ملفه الشخصي.',
+  zh: '你收到这封邮件是因为 {from} 在 StudyPilot 上向你发送了联系人请求。如果不认识对方，可以拒绝或在其个人资料中屏蔽。',
+  hi: 'आपको यह ईमेल इसलिए मिला क्योंकि {from} ने StudyPilot पर आपको संपर्क अनुरोध भेजा। अगर आप उन्हें नहीं जानते, तो अस्वीकार करें या उनकी प्रोफ़ाइल से ब्लॉक करें।',
+};
+
 const tr = (key, lang, v = {}) => fill(T[key][lang] || T[key].en, v);
 
 function layout({ lang, title, lines, quote, button, path, href, note, after = '' }) {
@@ -365,5 +390,28 @@ export async function notifyMentioned({ toId, fromId, note }) {
     await sendPush(to._id, { title: subject, body: title, url: path, tag: `mention-${note._id}` });
   } catch (err) {
     console.warn('Mention email failed:', err.message);
+  }
+}
+
+/** Someone wants to add a student as a contact (People page): in the app, by email and as a push notification */
+export async function notifyContactRequest({ toId, fromId, about }) {
+  try {
+    const { to, lang, fromName } = await people(toId, fromId);
+    if (!to?.email) return;
+    const name = (to.name || '').split(' ')[0] || to.email;
+    const path = `/people/${fromId}?request=1`;
+    const subject = tr('contactSubject', lang, { from: fromName });
+    await inbox(to._id, { actor: fromId, kind: 'contact', title: subject, body: about || '', url: path });
+    await sendMail({
+      to: to.email, toName: to.name, subject,
+      ...layout({
+        lang, title: subject, path, quote: about ? `${fromName} · ${about}` : fromName, button: tr('inviteButton', lang),
+        lines: [tr('hi', lang, { name }), tr('contactBody', lang)],
+        note: tr('contactWhy', lang, { from: fromName }),
+      }),
+    }).catch((err) => console.warn('Email failed:', err.message));
+    await sendPush(to._id, { title: subject, body: about || '', url: path, tag: `contact-${fromId}` });
+  } catch (err) {
+    console.warn('Contact request notice failed:', err.message);
   }
 }

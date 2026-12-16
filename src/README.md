@@ -28,11 +28,15 @@ Put these in `src/server/.env` on your computer, or in the **Environment** tab o
 | `MONGO_URI` | **Yes** | MongoDB connection string (default: `mongodb://127.0.0.1:27017/study_assistant`) |
 | `JWT_SECRET` | **Yes** | Long random text used to sign login tokens |
 | `PORT` | No | API port (default `5000`; Render sets it itself) |
-| `LLM_BASE_URL` | For AI | OpenAI-compatible API address, for example `https://api.groq.com/openai/v1` |
+| `LLM_BASE_URL` | For AI | OpenAI-compatible API address, for example `https://generativelanguage.googleapis.com/v1beta/openai` (Gemini) or `https://api.groq.com/openai/v1` (Groq) |
 | `LLM_API_KEY` | For AI | The API key (Groq keys start with `gsk_`) |
 | `LLM_MODEL` | For AI | Model for the recommendation text, for example `llama-3.3-70b-versatile` |
 | `CHAT_MODEL` | No | A different model just for Ask AI, for example `openai/gpt-oss-120b` (default: `LLM_MODEL`). It must support tool calling |
 | `VISION_MODEL` | For pictures | A model that can read images, used only when a picture is attached in Ask AI, for example `qwen/qwen3.8-27b` on Groq |
+| `LLM_REASONING_EFFORT` | Optional | How much the model thinks first: `minimal`, `low`, `medium`, `high` (Gemini and gpt-oss). `low` keeps answers fast |
+| `LLM_BACKUP_BASE_URL` | Optional | A second OpenAI-compatible service, used automatically when the main one is out of free requests (429) or down |
+| `LLM_BACKUP_API_KEY` | Optional | Its API key |
+| `LLM_BACKUP_MODEL`, `LLM_BACKUP_CHAT_MODEL`, `LLM_BACKUP_VISION_MODEL` | Optional | Its models for recommendations, the chat and pictures |
 | `BREVO_API_KEY` | For email | Brevo API key (starts with `xkeysib-`) for password reset emails |
 | `MAIL_FROM` | For email | The sender address you verified in Brevo |
 | `MAIL_FROM_NAME` | No | Sender name (default `Study Assistant`) |

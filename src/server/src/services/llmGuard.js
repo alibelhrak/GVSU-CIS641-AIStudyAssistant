@@ -8,6 +8,8 @@
  * isGarbled: some models sometimes get stuck and stream "... … ..." for hundreds of lines. This spots it
  * (almost no letters in the last part of the text) so the server can stop and clean up the answer.
  */
+import { config } from '../config.js';
+
 const sleep = (ms, signal) => new Promise((resolve) => {
   const t = setTimeout(resolve, ms);
   signal?.addEventListener('abort', () => { clearTimeout(t); resolve(); }, { once: true });
@@ -23,7 +25,44 @@ function waitFor(res) {
   return 6000;
 }
 
-export async function fetchLLM(url, options, { retries = 3, maxWait = 65000, onWait } = {}) {
+/**
+ * Main service first. If it is out of free requests (429), down (5xx) or unreachable, the same request
+ * goes to the backup service (LLM_BACKUP_*), and the main one is skipped for a while.
+ */
+let mainPausedUntil = 0;
+const MAIN_PAUSE_MAX = 60 * 60 * 1000;
+
+/** The request rewritten for the backup service, or null if there is none for it */
+export function forBackup(url, options) {
+  const b = config.llm.backup;
+  const main = config.llm.baseUrl;
+  if (!b.baseUrl || !main || !url.startsWith(`${main}/`)) return null;
+  let body;
+  try { body = JSON.parse(options.body); } catch { return null; }
+  const pictures = JSON.stringify(body.messages || []).includes('"image_url"');
+  const model = pictures ? b.visionModel : body.model === config.llm.chatModel ? b.chatModel : b.model;
+  if (!model) return null;
+  body.model = model;
+  delete body.reasoning_effort;
+  // Gemini's "thought signatures" on tool calls mean nothing to another service
+  for (const m of body.messages || []) for (const tc of m.tool_calls || []) delete tc.extra_content;
+  const headers = { ...(options.headers || {}) };
+  delete headers.Authorization;
+  if (b.apiKey) headers.Authorization = `Bearer ${b.apiKey}`;
+  return [b.baseUrl + url.slice(main.length), { ...options, headers, body: JSON.stringify(body) }];
+}
+
+/** Adds the optional "thinking" setting to requests for the main service */
+function forMain(url, options) {
+  if (!config.llm.reasoningEffort || !url.startsWith(`${config.llm.baseUrl}/`)) return options;
+  try {
+    const body = JSON.parse(options.body);
+    if (body.reasoning_effort === undefined) body.reasoning_effort = config.llm.reasoningEffort;
+    return { ...options, body: JSON.stringify(body) };
+  } catch { return options; }
+}
+
+async function withRetries(url, options, { retries = 3, maxWait = 65000, onWait } = {}) {
   for (let attempt = 0; ; attempt += 1) {
     const res = await fetch(url, options);
     if (res.status !== 429 || attempt >= retries) return res;
@@ -36,6 +75,30 @@ export async function fetchLLM(url, options, { retries = 3, maxWait = 65000, onW
     if (options.signal?.aborted) return res;
   }
 }
+
+export async function fetchLLM(url, options, opts = {}) {
+  const backup = forBackup(url, options);
+  if (!backup) return withRetries(url, forMain(url, options), opts);
+  if (Date.now() >= mainPausedUntil) {
+    let res = null;
+    try {
+      res = await fetch(url, forMain(url, options));
+    } catch (err) {
+      if (err.name === 'AbortError') throw err;
+      console.warn('Main AI service unreachable:', err.message);
+    }
+    if (res && res.status !== 429 && res.status < 500) return res;
+    // Out of free requests or down: pause the main service and use the backup
+    const pause = res?.status === 429 ? Math.min(Math.max(waitFor(res), 60000), MAIN_PAUSE_MAX) : 60000;
+    mainPausedUntil = Date.now() + pause;
+    console.warn(`Main AI service ${res ? `answered ${res.status}` : 'failed'}: using the backup for ${Math.round(pause / 60000)} min`);
+    await res?.body?.cancel().catch(() => {});
+  }
+  return withRetries(backup[0], backup[1], opts);
+}
+
+/** For tests */
+export const resetLLMState = () => { mainPausedUntil = 0; };
 
 export function isGarbled(text) {
   const tail = text.slice(-260);

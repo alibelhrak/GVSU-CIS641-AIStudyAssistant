@@ -420,6 +420,7 @@ r.post('/', h(async (req, res) => {
             if (tc.id) c.id = tc.id;
             if (tc.function?.name) c.name += tc.function.name;
             if (tc.function?.arguments) c.args += tc.function.arguments;
+            if (tc.extra_content) c.extra = tc.extra_content;   // Gemini: its "thought signature" must be sent back
           }
         }
       }
@@ -443,7 +444,7 @@ r.post('/', h(async (req, res) => {
       convo.push({
         role: 'assistant',
         content: text || null,
-        tool_calls: todo.map((c, k) => ({ id: c.id || `call_${round}_${k}`, type: 'function', function: { name: c.name, arguments: c.args || '{}' } })),
+        tool_calls: todo.map((c, k) => ({ id: c.id || `call_${round}_${k}`, type: 'function', function: { name: c.name, arguments: c.args || '{}' }, ...(c.extra ? { extra_content: c.extra } : {}) })),
       });
       for (const [k, c] of todo.entries()) {
         const { result, action } = await runTool(req.userId, c.name, c.args, today);

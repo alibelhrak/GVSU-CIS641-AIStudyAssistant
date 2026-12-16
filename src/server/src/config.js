@@ -39,6 +39,16 @@ export const config = {
     // A model that can read images, used only when the student attaches a picture (Groq: qwen/qwen3.8-27b)
     visionModel: process.env.VISION_MODEL || '',
     timeoutMs: Number(process.env.LLM_TIMEOUT_MS) || 30000,
+    // Optional: how much the model "thinks" before answering (Gemini and gpt-oss: minimal, low, medium, high)
+    reasoningEffort: process.env.LLM_REASONING_EFFORT || '',
+    // Optional backup AI service, used automatically when the main one hits its free limit or is down
+    backup: {
+      baseUrl: (process.env.LLM_BACKUP_BASE_URL || '').replace(/\/+$/, ''),
+      apiKey: process.env.LLM_BACKUP_API_KEY || '',
+      model: process.env.LLM_BACKUP_MODEL || '',
+      chatModel: process.env.LLM_BACKUP_CHAT_MODEL || process.env.LLM_BACKUP_MODEL || '',
+      visionModel: process.env.LLM_BACKUP_VISION_MODEL || '',
+    },
   },
 };
 

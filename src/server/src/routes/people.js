@@ -15,12 +15,15 @@ import mongoose from 'mongoose';
 import { Contact, Course, Group, User, PROFILE_YEARS } from '../models/index.js';
 import { orgOf, orgRegex } from '../services/people.js';
 import { inbox } from '../services/notify.js';
+import { notifyContactRequest } from '../services/invites.js';
 import { sendPush } from '../services/reminders.js';
 import { h, HttpError } from '../middleware/error.js';
 
 const r = Router();
 const MAX_PENDING = 50;      // requests waiting for an answer, per person
 const MAX_CONTACTS = 1000;
+const DAY = 24 * 3600 * 1000;
+const sentAt = new Map();   // who was last sent a request email, and when (stops repeat emails)
 const FIELDS = 'name email avatar profile emailVerified blocked createdAt';
 const oid = (v) => new mongoose.Types.ObjectId(String(v));
 const str = (v) => String(v);
@@ -271,7 +274,13 @@ r.post('/:id/add', h(async (req, res) => {
   if (await Contact.countDocuments({ from: c.me._id, status: 'pending' }) >= MAX_PENDING) throw new HttpError(400, 'You have too many requests waiting. Wait for some answers, or cancel a few.');
   await Contact.create({ from: c.me._id, to: u._id });
   const what = [c.me.profile?.major, c.me.profile?.year, orgOf(c.me.email)?.name].filter(Boolean).join(' · ');
-  tell(u._id, c.me._id, `${c.me.name} wants to add you`, what || 'Accept to see each other’s email and invite each other to study groups.', `/people/${c.me._id}?request=1`);
+  // In the app, by email and as a push notification. Cancelling and re-sending doesn't email the same person again within a day.
+  const key = `${c.me._id}>${u._id}`;
+  if (!(Date.now() - (sentAt.get(key) || 0) < DAY)) {
+    sentAt.set(key, Date.now());
+    if (sentAt.size > 5000) sentAt.delete(sentAt.keys().next().value);
+    notifyContactRequest({ toId: u._id, fromId: c.me._id, about: what });
+  }
   res.json({ status: 'outgoing' });
 }));
 

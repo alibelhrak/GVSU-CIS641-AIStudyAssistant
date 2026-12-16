@@ -252,6 +252,7 @@ export default async function notesChat(req, res) {
             if (tc.id) c.id = tc.id;
             if (tc.function?.name) c.name += tc.function.name;
             if (tc.function?.arguments) c.args += tc.function.arguments;
+            if (tc.extra_content) c.extra = tc.extra_content;   // Gemini: its "thought signature" must be sent back
           }
         }
       }
@@ -267,7 +268,7 @@ export default async function notesChat(req, res) {
         break;
       }
       convo.push({ role: 'assistant', content: text || null,
-        tool_calls: todo.map((c, k) => ({ id: c.id || `call_${round}_${k}`, type: 'function', function: { name: c.name, arguments: (c.args || '').length > 1500 ? JSON.stringify({ note: `(${c.name} with ${c.args.length} characters of Markdown, already sent)` }) : (c.args || '{}') } })) });
+        tool_calls: todo.map((c, k) => ({ id: c.id || `call_${round}_${k}`, type: 'function', function: { name: c.name, arguments: (c.args || '').length > 1500 ? JSON.stringify({ note: `(${c.name} with ${c.args.length} characters of Markdown, already sent)` }) : (c.args || '{}') }, ...(c.extra ? { extra_content: c.extra } : {}) })) });
       for (const [k, c] of todo.entries()) {
         const result = apply(c.name, c.args);
         if (result.ok) edits += 1;
