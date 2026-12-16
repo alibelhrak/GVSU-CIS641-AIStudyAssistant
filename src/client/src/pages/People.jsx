@@ -62,6 +62,21 @@ export default function People() {
   return id ? <Profile id={id} key={id} /> : <PeopleHome />;
 }
 
+/**
+ * Makes a whole box open a profile: a click anywhere that isn't a button or link inside it,
+ * or Enter / Space when the box has keyboard focus.
+ */
+function useOpenProfile(id, enabled = true) {
+  const navigate = useNavigate();
+  if (!enabled) return {};
+  const go = () => navigate(`/people/${id}`);
+  return {
+    role: 'link', tabIndex: 0, 'data-clickable': '',
+    onClick: (e) => { if (!e.target.closest('button, a, input, select, textarea, label')) go(); },
+    onKeyDown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); go(); } },
+  };
+}
+
 const meta = (p) => [p.major, p.year, p.school].filter(Boolean).join(' · ');
 
 /** The button that adds, accepts, or shows the state of a contact request */
@@ -89,8 +104,9 @@ function AddButton({ person, onChange, big }) {
 }
 
 function PersonCard({ person, onChange, onHide }) {
+  const open = useOpenProfile(person.id);
   return (
-    <div className={`person-card ${coverStyle(person.cover) ? 'with-cover' : ''}`}>
+    <div className={`person-card ${coverStyle(person.cover) ? 'with-cover' : ''}`} {...open} aria-label={person.name}>
       <CoverBand cover={person.cover} />
       {onHide && <button type="button" className="icon-btn person-hide" onClick={onHide} aria-label={t('Hide this suggestion')} title={t('Hide this suggestion')}><Icon name="close" size={13} /></button>}
       <Link to={`/people/${person.id}`} className="person-link">
@@ -106,7 +122,7 @@ function PersonCard({ person, onChange, onHide }) {
 
 function PersonRow({ person, onChange, children }) {
   return (
-    <div className="share-row person-row">
+    <div className="share-row person-row" {...useOpenProfile(person.id, !(person.byEmail && person.status === 'none'))} aria-label={person.name}>
       <Link to={person.byEmail && person.status === 'none' ? '#' : `/people/${person.id}`} onClick={(e) => { if (person.byEmail && person.status === 'none') e.preventDefault(); }} className="person-row-link">
         <Face person={person} size={36} />
         <span className="share-who"><b data-no-translate>{person.name}</b><span className="muted" data-no-translate>{meta(person) || person.byEmail || person.email || ''}</span></span>
@@ -121,6 +137,7 @@ const readHidden = () => { try { return JSON.parse(localStorage.getItem(HIDE_KEY
 
 function PeopleHome() {
   const { user } = useAuth();
+  const openMine = useOpenProfile(user.id);
   const [mine, setMine] = useState(null);
   const [sugg, setSugg] = useState(null);
   const [lists, setLists] = useState({ contacts: [], incoming: [], outgoing: [] });
@@ -165,7 +182,7 @@ function PeopleHome() {
       {mine && (editing
         ? <ProfileForm mine={mine} onDone={(next) => { if (next) setMine(next); setEditing(false); }} />
         : (
-          <section className={`panel me-card ${coverStyle(mine.profile.cover) ? 'with-cover' : ''}`}>
+          <section className={`panel me-card ${coverStyle(mine.profile.cover) ? 'with-cover' : ''}`} {...openMine} aria-label={t('Your profile')}>
             <CoverBand cover={mine.profile.cover} />
             <Face person={{ ...user, id: user.id }} size={72} ring="var(--surface)" />
             <div className="me-text">

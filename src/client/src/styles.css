@@ -1269,3 +1269,9 @@ html[data-density="compact"] input[type=date],html[data-density="compact"] input
 .cover-upload{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;color:var(--fg)}
 .me-card.with-cover > .face{align-self:flex-start}
 .me-card.with-cover > .me-text{padding-top:32px}
+/* People: the whole box opens the profile */
+[data-clickable]{cursor:pointer}
+.person-card[data-clickable]:hover{border-color:var(--line-strong)}
+.person-row[data-clickable]:hover{background:var(--hover)}
+.me-card[data-clickable]:hover{box-shadow:var(--shadow);border-color:var(--line-strong)}
+[data-clickable]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
