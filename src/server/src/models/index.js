@@ -66,6 +66,7 @@ export const User = model('User', new Schema({
     school: { type: String, default: '', trim: true, maxlength: 80 },   // shown name; the school itself comes from the email
     discoverable: { type: Boolean, default: true },   // people at my school can find me and see me in suggestions
     showCourses: { type: Boolean, default: false },   // show my course codes on my profile ("in CIS 641 with you")
+    cover: { type: String, default: '', maxlength: 400_000 },   // profile background: a gradient name, or a wide JPEG/WebP as a data URL
   },
   blocked: { type: [{ type: Schema.Types.ObjectId, ref: 'User' }], default: undefined },   // people who can't see or add me
   pendingEmail: { type: String, lowercase: true, trim: true },   // new email waiting for its code

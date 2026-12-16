@@ -18,6 +18,8 @@
   ·
   <a href="#15-track-things-in-a-database">Databases</a>
   ·
+  <a href="#16-find-classmates">People</a>
+  ·
   <a href="src/README.md">Developer guide</a>
   ·
   <a href="docs/software_requirements_specification_final.md">Requirements</a>
@@ -50,7 +52,7 @@ Built for **CIS 641 (Software Engineering)** at Grand Valley State University.
 | **Notes AI chat** | An **Ask AI** panel next to every page, like Notion AI: ask about the page, attach files or pictures, or ask it to fix, rewrite or add to the page. Each change is listed as a step, highlighted in the page, and can be undone in one click. Answers have Copy, Add to page, 👍 / 👎 and Undo |
 | **AI recommendations** | Advice on what to study next, with a session plan the student can **accept** (added to the schedule) or **dismiss** |
 | **Ask AI** | Chat with an AI study coach that sees the student's courses, deadlines, hours and notes. It explains, plans and quizzes, and it can **add courses, exams, assignments and study sessions**, and **search, read and write notes**, each change with an **Undo** button |
-| **Files, pictures and voice** | Attach almost any file to a question: PDFs (scanned ones too), Word, PowerPoint, Excel, OpenDocument, EPUB, RTF, ZIP folders of code, any text or code file, and pictures. Dictate with the microphone, or use **Voice mode** to talk and hear the answers |
+| **Files, pictures and voice** | Attach almost any file to a question: PDFs (scanned ones too), Word, PowerPoint, Excel, OpenDocument, EPUB, RTF, ZIP folders of code, any text or code file, and pictures. **Whole files are read, up to about 250 pages each**: for every question the AI gets the parts that matter (or pieces from the whole file for a summary or quiz) and says which **page or slide** its answer comes from. Files stay available for the whole conversation. Dictate with the microphone, or use **Voice mode** to talk and hear the answers |
 | **Chat history** | Every conversation is saved; go back to any of them or delete them |
 | **Share pages** | **Share** a note page with classmates by email as **Can view** or **Can edit**, with a study group, or on the web with a public **read-only link** (no account needed to read it). Pages shared with you appear under **Shared with me** |
 | **Export, import, duplicate, move** | The **⋯** menu of a page: **Duplicate** (or *Duplicate to my notes* on a page shared with you), **Move to…** another page, and **Export** as **PDF**, **Word (.docx)** or **Markdown**. **Import** (next to *New page*) turns a Word, Excel (.xlsx, .ods, .csv), Markdown, text or HTML file into a page; each sheet becomes a table |
@@ -64,6 +66,7 @@ Built for **CIS 641 (Software Engineering)** at Grand Valley State University.
 | **Suggested edits** | People who can only **view** a shared page click **Suggest edits**, change their own copy and send it. The owner sees what changed line by line (added in green, removed in red) and clicks **Accept** (the old version stays in Page history) or **Reject** |
 | **Lock page** | **⋯ › Lock page** stops everyone, the owner included, from changing a page (by typing, live editing or the AI) until it is unlocked |
 | **Inbox** | 🔔 **Inbox** in the sidebar, with a count of unread items: pages shared with you, @mentions, comments and replies, suggested edits, study groups and meetings. Click one to go straight to it |
+| **People** | Like GroupMe: a **profile** (picture, major, year, about you), **People you may know** from the same school email domain, your study groups and your contacts' contacts, each with a reason (*In CIS 641 with you*, *In Team X*, *2 mutual contacts*). **Add** sends a request by email, notification and push; once accepted you are **contacts**, see each other's email and can invite each other to a study group in one click. Hide your profile, choose whether your course codes show, and **block** anyone |
 | **Live co-editing** | Everyone who can edit a shared page sees the changes **as they are typed**, with each person's colored cursor and name, and their faces at the top of the page |
 | **Study groups** | Make a group for a project team or a study circle and **invite** classmates (they **Accept** or **Decline**; nobody is added without agreeing): members, a **group chat**, **shared deadlines** (each member can copy one into their own assignments) and the **pages the group edits together** |
 | **Group meetings** | **Start Zoom** in a study group starts a Zoom call right away; **Schedule** plans one for later. Everyone in the group gets an email (and a push notification) with the Join link; for scheduled meetings the email carries a **calendar invitation** (Outlook, Gmail and Apple Calendar can add it in one click), and cancelling removes it from everyone's calendar. Each meeting also has an **Add to calendar** button (Google, Outlook, Apple). Only the person starting the meeting links their Zoom account (Settings › Connected apps). Groups can also schedule a meeting with a pasted Microsoft Teams or Google Meet link |
@@ -72,11 +75,17 @@ Built for **CIS 641 (Software Engineering)** at Grand Valley State University.
 | **Reminders** | Turn on a morning summary of your top priorities, deadline alerts, study-session alerts and a Sunday progress email, sent by **email** and as **push notifications** on your phone or computer |
 | **Accounts** | Sign up with a 6-digit code sent to your email (so nobody can use someone else's address), sign in, reset a forgotten password through an emailed link (valid for 30 minutes, works once), and delete the account with all its data from the [privacy page](https://gvsu-cis641-aistudyassistant.onrender.com/privacy) |
 | **Languages** | Use the whole app in **English, Français, Español, العربية (right to left), 中文 or हिन्दी**. The AI answers, the advice on what to study, the reminder emails and the password emails follow your language |
-| **Settings** | A Notion-style Settings window (sidebar, or `Ctrl+,`): edit your name, change email (with a code) and password, sign out of other devices, delete the account; profile picture; theme, accent, font (Default, Serif, Mono, Easy to read), text size and reduce motion; language, time zone, first day of the week and start page; export all your data. Preferences follow you to every device |
+| **Settings** | A Notion-style Settings window (sidebar, or `Ctrl+,`): edit your name, change email (with a code) and password, sign out of other devices, delete the account; profile picture; theme, accent, font (Default, System (SF / Segoe), Serif, Mono, Easy to read), text size, **spacing** (comfortable or compact), **page width** (centered or full) and reduce motion; language, time zone, first day of the week and start page; export all your data. Preferences follow you to every device |
 | **Themes** | Light, Dark, Paper, Midnight or System theme, plus five accent colors. Drag the edges of the sidebar, the notes list, the Notes AI panel and the chat list to resize them. Small animations throughout (respecting "reduce motion"), and thin scrollbars in the theme's colors |
 | **Download the app** | A **Download app** button installs it on a laptop or phone in one click (Chrome and Edge), or shows the steps for other browsers. The installed app opens full screen in its own window, with an icon on the taskbar, Dock or home screen |
 
 ## What's new
+
+- **Ask AI reads whole files (December 2026):** attach a PDF, slide deck, Word or Excel file of up to about 250 pages. The whole file is read; for each question the AI gets the most relevant passages (or pieces spread over the whole file for *summarize*, *quiz me* or *study guide*, and always the page or slide you name), and it says which page or slide its answer comes from. Files stay available for the whole conversation, also after you reopen a saved chat.
+- **Gemini, with Groq as a backup (December 2026):** Ask AI and the Notes AI now run on Google Gemini. When Gemini's free plan runs out, the same question goes to Groq automatically, so students never see an error.
+- **People (December 2026):** profiles, *People you may know* from your school, contact requests by email and notification, one-click group invitations for contacts, and blocking. See [Find classmates](#16-find-classmates).
+- **Design refresh (December 2026):** Notes and Ask AI fill the whole window like Apple Notes, calmer page headers and sidebar, and new **Settings › Appearance › Layout** options: compact spacing, full-width pages, and the Mac's or Windows' own font.
+- **Ask AI does what you ask (December 2026):** it sees your whole planner (groups, finished work, sessions, materials) and adds things right away instead of asking you to confirm.
 
 - **Reactions and "Seen" in chats (November 2026):** in the study group chat and the chat on shared pages, react to any message with 👍 ❤️ 😂 😮 😢 🙏 🎉 ✅ (hover a message and click 🙂, or click a reaction to add yours). Under your latest message you see **Sent**, then **Seen by Sara** (or *Seen by Sara and Omar*) once they have opened the chat.
 - **Microsoft Store (November 2026):** StudyPilot is published in the [Microsoft Store](https://apps.microsoft.com/detail/9PJZX6KSS8TH). The Store app opens this same website, so every update reaches it as soon as it is deployed.
@@ -327,6 +336,10 @@ On the Notes start screen, pick **Assignment tracker** (or Reading list, Exam pr
 
 Change a property's type or options from its column menu: **Select** and **Status** have colored options (type a new one to create it), **Person** picks someone who can open the database, **Number** can show percents or currency. **Properties** (⚙) chooses which columns a view shows. Share a database like any page; everyone it is shared with sees and edits the same rows. **⋯ › Export › CSV** downloads the rows for Excel or Google Sheets.
 
+### 16. Find classmates
+
+Click **People** in the sidebar. Click **Edit profile** to add your major, year and a few words about yourself (your name and picture are changed in Settings › Account). Under **People you may know** you see classmates from your school (the same school email, so mail.gvsu.edu and gvsu.edu count as one school), people in your study groups and contacts of your contacts, each with the reason. Click **Add**: they get an email and a notification, and choose **Accept** or **Decline** (in their 🔔 Inbox or on the People page). Search by name, or type someone's exact email. Open anyone's profile to see what you have in common, **Invite to a group** or **Block** them. In **Edit profile** you can hide your profile from people at your school and choose whether your course codes show.
+
 ## How the AI works
 
 The AI recommendations are designed so that the language model **can never invent hours or dates**:
@@ -343,7 +356,9 @@ The **Ask AI** chat sends the model a short summary of the student's own data (c
 
 The **Notes AI panel** sends the page as a list of blocks, each with its ID, plus the conversation and any attached files. The model answers, or changes the page with four tools: edit a block, insert blocks, delete a block, or rewrite the page. The server checks every change (the block must exist on that page) and streams it to the browser, which applies it to the editor right away, highlights it, and keeps a copy of the page from before the answer, so **Undo** restores it exactly. Thumbs up / down are saved, so the team can see which answers help.
 
-Any OpenAI-compatible model works: [Groq](https://console.groq.com) (free, used online), OpenAI, or a local model through [Ollama](https://ollama.com). Without a model, the app still works and uses rule-based text; only the chat is turned off.
+**Long files** are read whole in the browser (up to about 250 pages). The server cuts them into pieces of about 1,800 characters that keep their page or slide number, and with each question sends the AI the pieces that matter: the whole file if it fits, otherwise the best matches for the question (BM25 search), the start of the file and any page or slide that is named, or pieces spread over the whole file for a summary or quiz.
+
+Any OpenAI-compatible model works: Google Gemini (free, used online, through its OpenAI-compatible address), with [Groq](https://console.groq.com) as an automatic backup when Gemini's free plan runs out, OpenAI, or a local model through [Ollama](https://ollama.com). Without a model, the app still works and uses rule-based text; only the chat is turned off.
 
 ## Tech stack
 
@@ -353,7 +368,7 @@ Any OpenAI-compatible model works: [Groq](https://console.groq.com) (free, used 
 | Running code | [Pyodide](https://pyodide.org) (Python in WebAssembly), [sql.js](https://sql.js.org) (SQLite), web workers and a sandboxed iframe, all in the browser |
 | Back end | Node.js 22, Express 5, JSON Web Token login, bcrypt password hashing, Multer file uploads |
 | Database | MongoDB (MongoDB Atlas online), Mongoose |
-| AI | Any OpenAI-compatible chat API with tool calling (Groq online); a vision model for pictures |
+| AI | Any OpenAI-compatible chat API with tool calling (Google Gemini online, Groq as automatic backup); a vision model for pictures; BM25 search over long files |
 | Voice | The browser's Web Speech API (speech to text and text to speech) |
 | Email and notifications | Brevo email API (password reset and reminder emails), Web Push with VAPID keys (`web-push`), a GitHub Actions schedule that wakes the server every 15 minutes |
 | Hosting | Render (one web service serves the API and the built React app) |
@@ -410,13 +425,21 @@ Open <https://gvsu-cis641-aistudyassistant.onrender.com> in Chrome, Edge, Firefo
    MONGO_URI=your MongoDB connection string
    JWT_SECRET=any long random text
    ```
-   To turn on the AI text and Ask AI, also add:
+   To turn on the AI text and Ask AI, also add (Gemini, free key from aistudio.google.com):
    ```
-   LLM_BASE_URL=https://api.groq.com/openai/v1
-   LLM_API_KEY=your Groq key
-   LLM_MODEL=llama-3.3-70b-versatile
-   CHAT_MODEL=openai/gpt-oss-120b
-   VISION_MODEL=qwen/qwen3.8-27b
+   LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+   LLM_API_KEY=your Gemini key
+   LLM_MODEL=gemini-3.5-flash-lite
+   CHAT_MODEL=gemini-3.8-flash
+   VISION_MODEL=gemini-3.5-flash-lite
+   LLM_REASONING_EFFORT=low
+   ```
+   Optional backup, used automatically when the main service is out of free requests (Groq, free key from console.groq.com):
+   ```
+   LLM_BACKUP_BASE_URL=https://api.groq.com/openai/v1
+   LLM_BACKUP_API_KEY=your Groq key
+   LLM_BACKUP_MODEL=openai/gpt-oss-120b
+   LLM_BACKUP_VISION_MODEL=qwen/qwen3.8-27b
    ```
    Never commit the `.env` file; it holds your keys.
 3. Start the API (port 5000):

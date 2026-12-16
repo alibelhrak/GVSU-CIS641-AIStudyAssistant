@@ -1238,3 +1238,34 @@ html[data-density="compact"] input[type=date],html[data-density="compact"] input
 .course .stats div{padding:10px 4px;border-left:1px solid var(--line);text-align:center;font-size:.74rem;color:var(--muted);display:block;line-height:1.3}
 .course .stats div:first-child{border-left:0}
 .course .stats b{display:block;font-size:1.15rem;color:var(--fg);letter-spacing:-.01em;margin-bottom:2px}
+
+/* People: profile backgrounds */
+.cover-band{background-size:cover;background-position:center;flex:none}
+.cover-band.empty{display:none}
+.me-card,.profile-card,.person-card{position:relative;overflow:hidden}
+.with-cover > .cover-band{position:absolute;top:0;left:0;right:0}
+.with-cover > :not(.cover-band){position:relative}
+.me-card.with-cover > .cover-band{height:92px}
+.me-card.with-cover{padding-top:66px;align-items:flex-end}
+.me-card.with-cover > .people-actions{align-self:flex-end}
+.profile-card.with-cover > .cover-band{height:170px}
+.profile-card.with-cover{padding-top:104px}
+.person-card.with-cover > .cover-band{height:48px}
+.person-card.with-cover .person-link .face{box-shadow:0 0 0 3px var(--surface)}
+.person-hide{z-index:2}
+.cover-edit{position:relative;margin-bottom:34px}
+.cover-edit .cover-band,.cover-edit .cover-band.empty{display:block;height:130px;border-radius:10px}
+.cover-edit .cover-band.empty{background:repeating-linear-gradient(135deg,var(--surface-2) 0 10px,transparent 10px 20px);border:1px dashed var(--line-strong)}
+.cover-edit-pic{position:absolute;left:16px;bottom:-30px}
+.cover-edit-pic .avatar-pick{display:flex;align-items:flex-end;gap:12px}
+.cover-edit-pic .set-avatar{box-shadow:0 0 0 4px var(--surface)}
+.cover-edit-pic .avatar-btns{margin-bottom:2px}
+.cover-pick{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cover-pick-label{font-size:.78rem;font-weight:600;color:var(--muted);margin-inline-end:4px}
+.cover-swatch{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);cursor:pointer;padding:0;transition:transform .15s,box-shadow .15s}
+.cover-swatch:hover{transform:scale(1.08)}
+.cover-swatch.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
+.cover-swatch.none{display:grid;place-items:center;background:var(--surface);color:var(--muted)}
+.cover-upload{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;color:var(--fg)}
+.me-card.with-cover > .face{align-self:flex-start}
+.me-card.with-cover > .me-text{padding-top:32px}

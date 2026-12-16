@@ -309,6 +309,49 @@ function TogetherShowcase() {
   );
 }
 
+const PEOPLE_STEPS = [1600, 1800, 2200, 2800];
+const PEOPLE = [
+  { n: 'Sara Lee', c: '#e03131', m: 'Computer Science · Junior', r: 'In CIS 641 with you' },
+  { n: 'Omar Haddad', c: '#2f9e44', m: 'Data Science · Senior', r: 'In Team X' },
+  { n: 'Maya Chen', c: '#7048e8', m: 'Biology · Sophomore', r: '2 mutual contacts' },
+];
+
+/** People: suggestions from your school, a request, and the answer */
+function PeopleShowcase() {
+  const step = useLoop(PEOPLE_STEPS);
+  return (
+    <div className="sc-window sc-people" aria-hidden="true">
+      <div className="pv-bar"><span className="pv-dot" /><span className="pv-dot" /><span className="pv-dot" /><span className="pv-url">People</span></div>
+      <div className="sc-people-body">
+        <div className="sc-me"><i style={{ background: '#2383e2' }}>A</i><span><b>Ali Belhrak</b><em>{t('Computer Science · Graduate · Grand Valley State University')}</em></span></div>
+        <p className="sc-people-h">✦ {t('People you may know')}</p>
+        <div className="sc-people-grid">
+          {PEOPLE.map((p, k) => {
+            const state = k === 0 ? (step >= 3 ? 'contact' : step >= 1 ? 'sent' : 'add') : 'add';
+            return (
+              <div key={p.n} className={`sc-person ${k === 0 && step === 1 ? 'press' : ''}`}>
+                <i style={{ background: p.c }}>{p.n[0]}</i>
+                <b>{p.n}</b>
+                <em>{t(p.m)}</em>
+                <span className="sc-why">{t(p.r)}</span>
+                <span className={`sc-add ${state}`}>{state === 'contact' ? `✓ ${t('Contact')}` : state === 'sent' ? t('Requested') : `+ ${t('Add')}`}</span>
+              </div>
+            );
+          })}
+        </div>
+        {step >= 2 && (
+          <div className="sc-toast">
+            <b>🔔 {t('Inbox')}</b>
+            {step === 2
+              ? <span><i style={{ background: '#e03131' }}>S</i>{t('Email sent to Sara: Ali wants to add you')}</span>
+              : <span><i style={{ background: '#e03131' }}>S</i>{t('Sara accepted your request')} · <u>{t('Invite to a group')}</u></span>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const AI_LINES = [
   'Spend more time on CIS 678: your Midterm exam is in 3 days.',
   'You have studied 2 h, but this exam needs about 10 h.',
@@ -370,10 +413,11 @@ const FEATURES = [
   { icon: 'check', title: 'Assignments & exams', text: 'Keep every deadline in one list with its type, priority and the hours it needs.' },
   { icon: 'calendar', title: 'Weekly study schedule', text: 'Plan study sessions on a calendar, see deadlines on the same week, and tick sessions off.' },
   { icon: 'note', title: 'Notes, like Notion', text: 'Pages and sub-pages with headings, to-dos, tables, covers and pictures. AI is built right into the page.', hot: true },
-  { icon: 'chat', title: 'Ask AI', text: 'A study coach that knows your deadlines and notes, reads your PDFs, and adds exams and sessions for you.', hot: true },
+  { icon: 'chat', title: 'Ask AI', text: 'A study coach that knows your deadlines and notes, reads whole PDFs and slide decks, and adds exams and sessions for you.', hot: true },
   { icon: 'spark', title: 'AI recommendations', text: 'Get told which course to focus on next, with a ready-made plan you can accept in one click.' },
   { icon: 'database', title: 'Databases', text: 'Track assignments or readings as a table, a board you drag cards across, a calendar or a gallery.', hot: true },
   { icon: 'users', title: 'Study groups', text: 'A group chat, shared deadlines and pages, and Zoom meetings. Classmates join when they accept your invitation.', hot: true },
+  { icon: 'user', title: 'People', text: 'A profile, classmates from your school you may know, and contacts you can invite to a group in one click.', hot: true },
   { icon: 'comment', title: 'Comments & suggested edits', text: 'Edit pages together live, talk about any sentence, and review suggestions before they change your page.' },
   { icon: 'play', title: 'Code that runs', text: 'Write Python, JavaScript, SQL or HTML in your notes and run it right there, with VS Code shortcuts and AI completions.' },
   { icon: 'folder', title: 'Folders and course groups', text: 'Pages sort themselves by course. Drag them into your own folders, like "Midterm prep".' },
@@ -447,6 +491,7 @@ export default function Landing() {
             <a href="#notes">Notes</a>
             <a href="#databases">Databases</a>
             <a href="#together">Together</a>
+            <a href="#people">People</a>
             <a href="#code">Code</a>
             <a href="#how">How the AI works</a>
             <a href="#themes">Themes</a>
@@ -464,7 +509,7 @@ export default function Landing() {
 
       <section className="hero lp-wrap" id="top">
         <div className="hero-glow" aria-hidden="true" />
-        <a className="eyebrow new-pill" href="#databases" data-reveal><b>New</b><span>Databases, live pages and study groups</span><Icon name="arrow" size={13} /></a>
+        <a className="eyebrow new-pill" href="#ask-ai" data-reveal><b>New</b><span>Ask AI reads whole PDFs and slides · People</span><Icon name="arrow" size={13} /></a>
         <h1 data-reveal>Know exactly<br /><span className="grad">what to study next.</span></h1>
         <p className="hero-sub" data-reveal>
           Courses, deadlines, study sessions, notes and an AI study coach in one place. The assistant looks at what is due
@@ -510,7 +555,8 @@ export default function Landing() {
           <p className="muted">It knows your courses, deadlines, hours and notes, so its answers are about your semester, not anyone's.</p>
           <ul className="sc-list">
             <li><Icon name="check" size={16} /><span><b>Adds things for you.</b> "Add my final on Dec 12 and plan three sessions": done, each with an Undo button.</span></li>
-            <li><Icon name="file" size={16} /><span><b>Reads your files.</b> Drop in a syllabus PDF or a screenshot and ask about it.</span></li>
+            <li><Icon name="file" size={16} /><span><b>Reads whole files.</b> Drop in a 200-page PDF, a slide deck, Word or Excel file and ask about any part: it tells you which page or slide the answer is on.</span></li>
+            <li><Icon name="spark" size={16} /><span><b>Turns them into study tools.</b> "Quiz me on the whole deck" or "summarize chapter 4" covers the file from start to end.</span></li>
             <li><Icon name="mic" size={16} /><span><b>Talk to it.</b> Dictate a question, or use Voice mode to hear the answers.</span></li>
             <li><Icon name="history" size={16} /><span><b>Remembers.</b> Every chat is saved, with tables, code and quizzes when you need them.</span></li>
           </ul>
@@ -566,6 +612,22 @@ export default function Landing() {
         <div data-reveal style={{ transitionDelay: '.1s' }}><TogetherShowcase /></div>
       </section>
 
+      <section className="lp-section lp-wrap showcase" id="people">
+        <div className="sc-text" data-reveal>
+          <span className="eyebrow"><Icon name="user" size={14} /> People</span>
+          <h2>Find your classmates in one place.</h2>
+          <p className="muted">Everyone gets a profile. StudyPilot suggests people from your school, your study groups and your contacts' contacts.</p>
+          <ul className="sc-list">
+            <li><Icon name="user" size={16} /><span><b>Your profile:</b> picture, major, year and a few words about what you study.</span></li>
+            <li><Icon name="spark" size={16} /><span><b>People you may know,</b> with the reason: "In CIS 641 with you", "In Team X", "2 mutual contacts".</span></li>
+            <li><Icon name="mail" size={16} /><span><b>Add them:</b> they get an email and a notification, and accept or decline.</span></li>
+            <li><Icon name="users" size={16} /><span><b>Contacts</b> can be invited to a study group in one click.</span></li>
+            <li><Icon name="shield" size={16} /><span><b>You stay in control:</b> hide your profile, choose whether your courses show, and block anyone.</span></li>
+          </ul>
+        </div>
+        <div data-reveal style={{ transitionDelay: '.1s' }}><PeopleShowcase /></div>
+      </section>
+
       <section className="lp-section lp-wrap showcase" id="code">
         <div className="sc-text" data-reveal>
           <span className="eyebrow"><Icon name="play" size={14} /> Code in your notes</span>
@@ -611,7 +673,7 @@ export default function Landing() {
           <div>
             <span className="eyebrow">Make it yours</span>
             <h2>Five themes. Try one now.</h2>
-            <p className="muted">Light, dark, warm paper or deep midnight, plus five accent colors inside the app.</p>
+            <p className="muted">Light, dark, warm paper or deep midnight, plus five accent colors, the Mac's own font, compact spacing and full-width pages inside the app.</p>
           </div>
           <div className="theme-try">
             {THEMES.map((t) => (

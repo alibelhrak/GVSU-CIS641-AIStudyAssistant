@@ -10,6 +10,52 @@ import { useData } from '../lib/store.jsx';
 import { t } from '../lib/i18n.jsx';
 import { Icon } from '../icons.jsx';
 import { Face } from './NoteShare.jsx';
+import { AvatarPicker } from '../lib/avatar.jsx';
+
+/** Profile backgrounds: gradients, or the student's own wide picture */
+const COVER_BG = {
+  ocean: 'linear-gradient(135deg,#2193b0,#6dd5ed)', sunset: 'linear-gradient(120deg,#f6d365,#fda085,#f093fb)',
+  aurora: 'linear-gradient(120deg,#84fab0,#8fd3f4,#a6c1ee,#fbc2eb)', forest: 'linear-gradient(135deg,#134e5e,#71b280)',
+  grape: 'linear-gradient(135deg,#7f53ac,#647dee)', laker: 'linear-gradient(135deg,#0032a0,#00a3e0)',
+  peach: 'linear-gradient(135deg,#ffecd2,#fcb69f)', night: 'linear-gradient(135deg,#0f2027,#203a43,#2c5364)',
+};
+const coverStyle = (c) => (c?.startsWith('data:') ? { backgroundImage: `url(${c})` }
+  : COVER_BG[c] ? { background: COVER_BG[c] } : c === 'picture' ? { background: 'linear-gradient(135deg,var(--accent-soft),var(--surface-2))' } : null);
+
+/** A wide background picture made in the browser: 1500 x 500, at most about 380 KB */
+async function widePicture(file) {
+  if (!file.type.startsWith('image/')) throw new Error(t('Choose a picture (JPG, PNG, WebP or GIF).'));
+  if (file.size > 25 * 1024 * 1024) throw new Error(t('That picture is too big (over 25 MB).'));
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = () => reject(new Error(t('That file could not be opened as a picture.')));
+      i.src = url;
+    });
+    const W = 1500; const H = 500;
+    const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+    const sw = W / scale; const sh = H / scale;
+    const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, 0, 0, W, H);
+    for (const q of [0.82, 0.7, 0.55, 0.4]) {
+      let data = canvas.toDataURL('image/webp', q);
+      if (!data.startsWith('data:image/webp')) data = canvas.toDataURL('image/jpeg', q);
+      if (data.length <= 380_000) return data;
+    }
+    throw new Error(t('That picture is too big. Try another one.'));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function CoverBand({ cover, tall }) {
+  const st = coverStyle(cover);
+  return <div className={`cover-band ${tall ? 'tall' : ''} ${st ? '' : 'empty'}`} style={st || undefined} aria-hidden="true" />;
+}
 
 export default function People() {
   const { id } = useParams();
@@ -44,7 +90,8 @@ function AddButton({ person, onChange, big }) {
 
 function PersonCard({ person, onChange, onHide }) {
   return (
-    <div className="person-card">
+    <div className={`person-card ${coverStyle(person.cover) ? 'with-cover' : ''}`}>
+      <CoverBand cover={person.cover} />
       {onHide && <button type="button" className="icon-btn person-hide" onClick={onHide} aria-label={t('Hide this suggestion')} title={t('Hide this suggestion')}><Icon name="close" size={13} /></button>}
       <Link to={`/people/${person.id}`} className="person-link">
         <Face person={person} size={64} />
@@ -118,8 +165,9 @@ function PeopleHome() {
       {mine && (editing
         ? <ProfileForm mine={mine} onDone={(next) => { if (next) setMine(next); setEditing(false); }} />
         : (
-          <section className="panel me-card">
-            <Face person={{ ...user, id: user.id }} size={72} />
+          <section className={`panel me-card ${coverStyle(mine.profile.cover) ? 'with-cover' : ''}`}>
+            <CoverBand cover={mine.profile.cover} />
+            <Face person={{ ...user, id: user.id }} size={72} ring="var(--surface)" />
             <div className="me-text">
               <b data-no-translate>{user.name}</b>
               <span className="muted" data-no-translate>{meta({ ...mine.profile, school: mine.profile.school || mine.org?.name }) || t('Add your major and year so classmates recognize you.')}</span>
@@ -216,7 +264,23 @@ function ProfileForm({ mine, onDone }) {
   return (
     <form className="panel profile-form" onSubmit={save}>
       <h3 className="card-title"><Icon name="user" size={17} /> {t('Your profile')}</h3>
-      <p className="note">{t('Your name and picture are changed in Settings → Account.')}</p>
+      <div className="cover-edit">
+        <CoverBand cover={f.cover} tall />
+        <div className="cover-edit-pic"><AvatarPicker flash={(m) => notify(m)} /></div>
+      </div>
+      <div className="cover-pick">
+        <span className="cover-pick-label">{t('Background')}</span>
+        <button type="button" className={`cover-swatch none ${!f.cover ? 'on' : ''}`} onClick={() => setF({ ...f, cover: '' })} title={t('No background')} aria-label={t('No background')}><Icon name="close" size={13} /></button>
+        {mine.covers.map((c) => <button key={c} type="button" className={`cover-swatch ${f.cover === c ? 'on' : ''}`} style={{ background: COVER_BG[c] }} onClick={() => setF({ ...f, cover: c })} aria-label={c} title={c} />)}
+        <label className="btn sm cover-upload"><Icon name="image" size={14} /> {t('Upload photo')}
+          <input type="file" accept="image/*" hidden onChange={async (e) => {
+            const file = e.target.files?.[0]; e.target.value = '';
+            if (!file) return;
+            try { setF({ ...f, cover: await widePicture(file) }); } catch (err) { setError(err.message); }
+          }} />
+        </label>
+      </div>
+      <p className="note">{t('Your name is changed in Settings → Account. The background is saved when you press Save.')}</p>
       <div className="grid-fields">
         <label>{t('Major')}<input value={f.major} onChange={set('major')} maxLength={80} placeholder={t('e.g. Computer Science')} /></label>
         <label>{t('Year')}
@@ -254,7 +318,7 @@ function Profile({ id }) {
 
   useEffect(() => {
     if (self) {
-      api.get('/people/me').then((m) => setP({ id: m.id, name: m.name, avatar: m.avatar, email: m.email, ...m.profile, school: m.profile.school || m.org?.name || '', org: m.org?.name || '', self: true, groups: [], courses: [], mutual: { count: 0, people: [] } })).catch((err) => setError(err.message));
+      api.get('/people/me').then((m) => setP({ id: m.id, name: m.name, avatar: m.avatar, email: m.email, ...m.profile, cover: m.profile.cover, school: m.profile.school || m.org?.name || '', org: m.org?.name || '', self: true, groups: [], courses: [], mutual: { count: 0, people: [] } })).catch((err) => setError(err.message));
     } else {
       api.get(`/people/${id}`).then(setP).catch((err) => setError(err.message));
       api.get('/groups').then(setGroups).catch(() => {});
@@ -285,8 +349,9 @@ function Profile({ id }) {
     <div className="view people">
       <Link to="/people" className="btn ghost sm people-back"><Icon name="back" size={14} /> {t('People')}</Link>
       {params.get('request') && p.status === 'incoming' && <p className="note">{t('{name} wants to add you.', { name: p.name })}</p>}
-      <section className="panel profile-card">
-        <Face person={p} size={112} />
+      <section className={`panel profile-card ${coverStyle(p.cover) ? 'with-cover' : ''}`}>
+        <CoverBand cover={p.cover} tall />
+        <Face person={p} size={112} ring="var(--surface)" />
         <h2 data-no-translate>{p.name}</h2>
         {meta(p) && <p className="muted" data-no-translate>{meta(p)}</p>}
         {p.email && <p className="muted" data-no-translate><Icon name="mail" size={13} /> {p.email}</p>}

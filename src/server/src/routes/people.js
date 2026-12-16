@@ -28,6 +28,14 @@ const FIELDS = 'name email avatar profile emailVerified blocked createdAt';
 const oid = (v) => new mongoose.Types.ObjectId(String(v));
 const str = (v) => String(v);
 const verified = (u) => u && u.emailVerified !== false;
+export const COVERS = ['ocean', 'sunset', 'aurora', 'forest', 'grape', 'laker', 'peach', 'night'];
+const COVER_PIC = /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
+/** A gradient name, '' (none), or a picture (only sent where one person is shown, to keep lists small) */
+const coverOf = (u, withPicture) => {
+  const c = u.profile?.cover || '';
+  if (COVERS.includes(c)) return c;
+  return withPicture && c.startsWith('data:') ? c : c ? 'picture' : '';
+};
 const codeKey = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 /** "cis641" -> "CIS 641" */
 const codeShown = (c) => String(c || '').trim().toUpperCase().replace(/^([A-Z]+)\s*(\d)/, '$1 $2');
@@ -78,6 +86,7 @@ function card(c, u, extra = {}) {
     school: u.profile?.school || org?.name || '',
     major: u.profile?.major || '', year: u.profile?.year || '',
     status: st,
+    cover: coverOf(u, false),
     ...(close ? { email: u.email } : {}),
     ...extra,
   };
@@ -101,6 +110,7 @@ r.get('/me', h(async (req, res) => {
     id: str(c.me._id), name: c.me.name, avatar: c.me.avatar || '', email: c.me.email,
     org: c.org, profile: { bio: '', major: '', year: '', school: '', discoverable: true, showCourses: false, ...(c.me.profile || {}) },
     years: PROFILE_YEARS,
+    covers: COVERS,
   });
 }));
 
@@ -118,6 +128,11 @@ r.patch('/me', h(async (req, res) => {
     set['profile.year'] = b.year;
   }
   for (const k of ['discoverable', 'showCourses']) if (b[k] !== undefined) set[`profile.${k}`] = Boolean(b[k]);
+  if (b.cover !== undefined) {
+    const ok = b.cover === '' || COVERS.includes(b.cover) || (typeof b.cover === 'string' && b.cover.length <= 400_000 && COVER_PIC.test(b.cover));
+    if (!ok) throw new HttpError(400, 'That background is too big or not a picture. Try a JPG or PNG.');
+    set['profile.cover'] = b.cover;
+  }
   await User.updateOne({ _id: req.userId }, { $set: set }, { runValidators: true });
   const user = await User.findById(req.userId);
   res.json({ ok: true, profile: user.profile, user });
@@ -243,6 +258,7 @@ r.get('/:id', h(async (req, res) => {
     courses = (by.get(id) || []).map((x) => ({ code: codeShown(x.code), name: x.name, shared: myCodes.has(codeKey(x.code)) }));
   }
   res.json(card(c, u, {
+    cover: coverOf(u, true),
     bio: u.profile?.bio || '',
     org: orgOf(u.email)?.name || '',
     joined: u.createdAt,
