@@ -33,7 +33,7 @@ let mainPausedUntil = 0;
 const MAIN_PAUSE_MAX = 60 * 60 * 1000;
 
 /** The request rewritten for the backup service, or null if there is none for it */
-export function forBackup(url, options) {
+export function forBackup(url, options, shrinkForBackup) {
   const b = config.llm.backup;
   const main = config.llm.baseUrl;
   if (!b.baseUrl || !main || !url.startsWith(`${main}/`)) return null;
@@ -44,6 +44,8 @@ export function forBackup(url, options) {
   if (!model) return null;
   body.model = model;
   delete body.reasoning_effort;
+  // Smaller file excerpts for the backup's free plan
+  if (shrinkForBackup && Array.isArray(body.messages)) body.messages = shrinkForBackup(body.messages);
   // Gemini's "thought signatures" on tool calls mean nothing to another service
   for (const m of body.messages || []) for (const tc of m.tool_calls || []) delete tc.extra_content;
   const headers = { ...(options.headers || {}) };
@@ -77,7 +79,7 @@ async function withRetries(url, options, { retries = 3, maxWait = 65000, onWait 
 }
 
 export async function fetchLLM(url, options, opts = {}) {
-  const backup = forBackup(url, options);
+  const backup = forBackup(url, options, opts.shrinkForBackup);
   if (!backup) return withRetries(url, forMain(url, options), opts);
   if (Date.now() >= mainPausedUntil) {
     let res = null;

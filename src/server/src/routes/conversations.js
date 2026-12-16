@@ -15,12 +15,17 @@ const UNDO_PATH = /^\/(courses|tasks|sessions|logs|notes)\/[a-f0-9]{24}$/;
 /** Keeps only the fields the chat page uses, with size limits */
 function cleanMessages(list) {
   if (!Array.isArray(list)) return [];
+  let fileRoom = 1_500_000;   // text of attached files kept in one saved conversation (newest files first)
+  const kept = new Map();
+  for (const m of [...list.slice(-200)].reverse()) for (const a of (Array.isArray(m?.attachments) ? m.attachments : [])) {
+    if (a?.type === 'text' && typeof a.text === 'string') { const n = Math.min(a.text.length, 400_000, Math.max(0, fileRoom)); kept.set(a, n); fileRoom -= n; }
+  }
   return list.slice(-200).map((m) => {
     const out = { role: m?.role === 'user' ? 'user' : 'assistant', content: text(m?.content, 20000) };
     if (m?.error) out.error = true;
     if (Array.isArray(m?.attachments)) {
       out.attachments = m.attachments.slice(0, 8).map((a) => (a?.type === 'text'
-        ? { type: 'text', name: text(a.name, 120), text: text(a.text, 16000), info: text(a.info, 60) }
+        ? { type: 'text', name: text(a.name, 120), text: text(a.text, kept.get(a) ?? 16000), info: text(a.info, 60) }
         : { type: 'name', name: text(a?.name || 'file', 120), wasImage: a?.type === 'image' || Boolean(a?.wasImage) }));
     }
     if (Array.isArray(m?.parts)) {

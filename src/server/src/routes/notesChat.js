@@ -13,7 +13,7 @@
  */
 import { config, chatEnabled } from '../config.js';
 import { HttpError } from '../middleware/error.js';
-import { cleanAttachments, toApiMessage, thinkFilter } from './chat.js';
+import { cleanAttachments, withFiles, thinkFilter } from './chat.js';
 import { fetchLLM, isGarbled } from '../services/llmGuard.js';
 import { langOf, replyIn, LANG_NAMES } from '../i18n.js';
 
@@ -109,9 +109,8 @@ export default async function notesChat(req, res) {
     .filter((m) => m.content.trim() || m.attachments.length)
     .slice(-MAX_MESSAGES);
   if (!messages.length || messages.at(-1).role !== 'user') throw new HttpError(400, 'Type a message first');
-  let newest = -1;
-  messages.forEach((m, i) => { if (m.attachments.some((a) => a.type !== 'name')) newest = i; });
-  const apiMessages = messages.map((m, i) => toApiMessage(m, i === newest));
+  // Attached files stay available for the whole conversation (the parts that matter for each question)
+  const { apiMessages, shrink } = withFiles(messages, 30000, 8000);
   const hasImages = apiMessages.some((m) => Array.isArray(m.content));
   if (hasImages && !config.llm.visionModel) throw new HttpError(400, 'Reading pictures is not set up yet (the server needs VISION_MODEL). Files and text work without it.');
   const model = hasImages ? config.llm.visionModel : config.llm.chatModel;
@@ -143,7 +142,7 @@ export default async function notesChat(req, res) {
         headers: { 'Content-Type': 'application/json', ...(config.llm.apiKey ? { Authorization: `Bearer ${config.llm.apiKey}` } : {}) },
         body: JSON.stringify({ model, stream: true, temperature: 0.3, max_tokens: 4000, messages: convo,
           ...(withTools ? { tools: TOOLS, tool_choice: 'auto' } : {}) }),
-      }, { onWait: (ms) => send({ t: 'status', v: `The AI service is busy (free plan limit). Continuing in ${Math.ceil(ms / 1000)} s…` }) });
+      }, { shrinkForBackup: shrink, onWait: (ms) => send({ t: 'status', v: `The AI service is busy (free plan limit). Continuing in ${Math.ceil(ms / 1000)} s…` }) });
     } catch (err) {
       if (err.name === 'AbortError') return null;
       fail(502, 'Could not reach the AI service. Try again in a moment.');

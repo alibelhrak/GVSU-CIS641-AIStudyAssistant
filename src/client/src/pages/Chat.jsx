@@ -368,7 +368,7 @@ export default function Chat() {
           messages: history.map((m) => ({
             role: m.role,
             content: m.role === 'assistant' ? withActions(m) : m.content,
-            attachments: m.attachments?.map(({ type, name, text, dataUrl }) => ({ type, name, text, dataUrl })),
+            attachments: m.attachments?.map(({ type, name, text, dataUrl, info }) => ({ type, name, text, dataUrl, info })),
           })),
         }),
       });
@@ -812,7 +812,7 @@ export default function Chat() {
         <p className="note composer-note">AI can make mistakes. Your deadlines and hours always come from your own data. Drop files here or paste a picture.</p>
       </div>
 
-      {dragging && <div className="drop-hint"><Icon name="clip" size={28} /><b>Drop files to attach</b><span>PDF, text, code or pictures</span></div>}
+      {dragging && <div className="drop-hint"><Icon name="clip" size={28} /><b>Drop files to attach</b><span>PDF, Word, PowerPoint, Excel, code or pictures, up to about 250 pages each</span></div>}
       </div>
     </div>
   );

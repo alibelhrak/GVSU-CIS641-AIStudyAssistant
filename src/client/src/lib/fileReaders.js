@@ -12,8 +12,8 @@
  */
 
 export const MAX_FILES = 5;
-export const MAX_IMAGES = 3;
-export const MAX_TEXT = 16000;          // characters of text taken from one message's files
+export const MAX_IMAGES = 5;
+export const MAX_TEXT = 500_000;        // characters of text taken from one file (about 250 pages); the server sends the AI the parts that matter
 export const MAX_FILE_MB = 20;
 
 let nextId = 1;

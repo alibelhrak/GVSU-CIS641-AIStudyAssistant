@@ -22,6 +22,7 @@ import { Course, Task, StudySession, StudyLog, Recommendation, User, Note, Mater
 import { h, HttpError } from '../middleware/error.js';
 import { addDays, buildCandidates, daysBetween } from '../services/recommendationEngine.js';
 import { TOOLS, runTool } from '../services/chatTools.js';
+import { buildFileContext } from '../services/fileContext.js';
 import { fetchLLM, isGarbled } from '../services/llmGuard.js';
 import { langOf, replyIn } from '../i18n.js';
 
@@ -29,8 +30,12 @@ const r = Router();
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_MESSAGES = 20;       // only the most recent part of a long conversation is sent
 const MAX_CHARS = 4000;        // typed text per message
-const MAX_FILE_CHARS = 16000;  // text taken from attached files (free AI plans have small limits)
-const MAX_IMAGES = 3;          // pictures per message
+const MAX_FILE_CHARS = 800_000; // text taken from one message's files (about 400 pages); the AI gets the parts that matter
+const MAX_LIBRARY = 2_000_000;  // text of all the files in one conversation
+const INLINE_CHARS = 16000;     // when a file is pasted whole into a message (Notes AI)
+const FILE_BUDGET = Number(process.env.LLM_FILE_CHARS) || 60000;              // file text sent with each question (Gemini)
+const BACKUP_FILE_BUDGET = Number(process.env.LLM_BACKUP_FILE_CHARS) || 12000; // smaller, for the backup service's free plan
+const MAX_IMAGES = 5;          // pictures per message (a scanned PDF sends its first pages as pictures)
 const IMAGE_URL = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
 
 const PRIORITY = { high: 'high', med: 'medium', low: 'low' };
@@ -133,7 +138,11 @@ and the student wants it, add it with your tools instead of sending them to anot
 When you suggest a plan, be concrete (days, hours, what to do in each session) and realistic.
 Write in clear, simple English. Use Markdown: short paragraphs, bullet lists, **bold** for key points,
 and code blocks for code. Keep answers focused; do not repeat the whole data back to the student.
-When the student attaches files or pictures, read them carefully and refer to them by name.
+When the student attaches files or pictures, read them carefully and refer to them by name. Files are under
+"THE STUDENT'S FILES" in the latest message. A long file shows only some parts ("showing X of Y parts"), and each
+part keeps its page or slide number: answer from those parts, say which page or slide the answer comes from, and if
+the needed part is not shown, say so and ask the student to name the page, slide or topic instead of guessing.
+For a summary, quiz or study guide of a long file, cover all the parts you were given, in order.
 Keep answers short and easy to read on a phone: give the answer first, then a few bullets if needed.
 Use a Markdown table only for real data with 2 to 4 short columns (for example deadlines or a study plan).
 Never use a table to confirm what you did or to answer several requests at once; use short bullets instead.
@@ -216,7 +225,7 @@ export function cleanAttachments(list) {
     if (a?.type === 'text' && typeof a.text === 'string' && chars < MAX_FILE_CHARS) {
       const text = a.text.slice(0, MAX_FILE_CHARS - chars);
       chars += text.length;
-      out.push({ type: 'text', name, text, cut: text.length < a.text.length });
+      out.push({ type: 'text', name, text, cut: text.length < a.text.length, info: typeof a.info === 'string' ? a.info.slice(0, 60) : '' });
     } else if (a?.type === 'image' && typeof a.dataUrl === 'string' && images < MAX_IMAGES
       && a.dataUrl.length < 3_000_000 && IMAGE_URL.test(a.dataUrl)) {
       images += 1;
@@ -228,12 +237,18 @@ export function cleanAttachments(list) {
   return out;
 }
 
-/** One chat message in the format the AI API expects. */
-export function toApiMessage(m, withFiles) {
+/**
+ * One chat message in the format the AI API expects.
+ * inlineText: paste attached files into the message (short files, Notes AI). Ask AI instead sends the files once,
+ * with the latest question, through withFiles() below.
+ */
+export function toApiMessage(m, withFiles, inlineText = true) {
   if (m.role !== 'user' || !m.attachments.length) return { role: m.role, content: m.content };
   const files = m.attachments.map((a) => {
+    if (a.type === 'text' && !inlineText) return `\n\n[Attached file: ${a.name}${a.info ? ` (${a.info})` : ''}]`;
     if (withFiles && a.type === 'text') {
-      return `\n\n--- Attached file: ${a.name} ---\n${a.text}${a.cut ? '\n[... the rest of the file was cut to fit ...]' : ''}\n--- End of ${a.name} ---`;
+      const cut = a.cut || a.text.length > INLINE_CHARS;
+      return `\n\n--- Attached file: ${a.name} ---\n${a.text.slice(0, INLINE_CHARS)}${cut ? '\n[... the rest of the file was cut to fit ...]' : ''}\n--- End of ${a.name} ---`;
     }
     if (withFiles && a.type === 'image') return `\n\n[Attached picture: ${a.name}]`;
     return `\n\n[The student attached "${a.name}" earlier in the conversation]`;
@@ -245,6 +260,43 @@ export function toApiMessage(m, withFiles) {
     role: 'user',
     content: [{ type: 'text', text }, ...images.map((a) => ({ type: 'image_url', image_url: { url: a.dataUrl } }))],
   };
+}
+
+/**
+ * Like ChatGPT: every file attached anywhere in the conversation stays available. With each question the
+ * server sends the files whole when they fit, or else the parts that matter for it (services/fileContext.js).
+ * Returns the API messages, and `shrink`, which swaps in a smaller excerpt for the backup AI service.
+ */
+export function withFiles(messages, budget = FILE_BUDGET, backupBudget = BACKUP_FILE_BUDGET) {
+  // The newest copy of each file, newest files first until the conversation's limit
+  const byName = new Map();
+  for (const m of messages) for (const a of m.attachments) if (a.type === 'text') { byName.delete(a.name); byName.set(a.name, a); }
+  let room = MAX_LIBRARY;
+  const files = [...byName.values()].reverse().filter((f) => (room -= f.text.length) >= 0).reverse();
+  // Pictures are sent again only from the newest message that has some
+  let lastPictures = -1;
+  messages.forEach((m, i) => { if (m.attachments.some((a) => a.type === 'image')) lastPictures = i; });
+  const api = messages.map((m, i) => toApiMessage(m, i === lastPictures, false));
+  if (!files.length) return { apiMessages: api, shrink: null };
+
+  // The question to search the files with: a short follow-up ("and the second one?") borrows the one before
+  const asked = messages.filter((m) => m.role === 'user').map((m) => m.content.trim());
+  const q = asked.at(-1) || '';
+  const query = q.length < 80 && asked.length > 1 ? `${q} ${asked.at(-2)}` : q || 'summary overview';
+  const block = (b) => `\n\n=== THE STUDENT'S FILES (attached in this conversation) ===\n${buildFileContext(files, query, b)}\n=== END OF FILES ===`;
+  const big = block(budget);
+  const add = (m, extra) => (Array.isArray(m.content)
+    ? { ...m, content: m.content.map((c, k) => (k === 0 ? { ...c, text: c.text + extra } : c)) }
+    : { ...m, content: m.content + extra });
+  api[api.length - 1] = add(api[api.length - 1], big);
+  let small = null;
+  const shrink = (msgs) => {
+    small ??= block(backupBudget);
+    return msgs.map((m) => (Array.isArray(m.content)
+      ? { ...m, content: m.content.map((c) => (c.type === 'text' && c.text.includes(big) ? { ...c, text: c.text.replace(big, small) } : c)) }
+      : typeof m.content === 'string' && m.content.includes(big) ? { ...m, content: m.content.replace(big, small) } : m));
+  };
+  return { apiMessages: api, shrink };
 }
 
 /** Some models "think out loud" inside <think>...</think>. Hide that part from the student. */
@@ -290,10 +342,8 @@ r.post('/', h(async (req, res) => {
     .slice(-MAX_MESSAGES);
   if (!messages.length || messages[messages.length - 1].role !== 'user') throw new HttpError(400, 'Type a message first');
 
-  // Only the newest message with attachments sends its files again; older ones are just named
-  let newest = -1;
-  messages.forEach((m, i) => { if (m.attachments.some((a) => a.type !== 'name')) newest = i; });
-  const apiMessages = messages.map((m, i) => toApiMessage(m, i === newest));
+  // Files stay available for the whole conversation; pictures only from the newest message that has some
+  const { apiMessages, shrink } = withFiles(messages);
   const hasImages = apiMessages.some((m) => Array.isArray(m.content));
   if (hasImages && !config.llm.visionModel) {
     throw new HttpError(400, 'Reading pictures is not set up yet. The server needs VISION_MODEL (for Groq: qwen/qwen3.8-27b). Files and text work without it.');
@@ -340,7 +390,7 @@ r.post('/', h(async (req, res) => {
           messages: convo,
           ...(withTools ? { tools: TOOLS, tool_choice: 'auto' } : {}),
         }),
-      }, { onWait: (ms) => send({ t: 'status', v: `The AI service is busy (free plan limit). Continuing in ${Math.ceil(ms / 1000)} s…` }) });
+      }, { shrinkForBackup: shrink, onWait: (ms) => send({ t: 'status', v: `The AI service is busy (free plan limit). Continuing in ${Math.ceil(ms / 1000)} s…` }) });
     } catch (err) {
       if (err.name === 'AbortError') return null;
       console.warn('Chat: could not reach the LLM:', err.message);
