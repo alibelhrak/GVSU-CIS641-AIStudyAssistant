@@ -20,7 +20,7 @@
   ·
   <a href="#16-find-classmates">People</a>
   ·
-  <a href="#17-import-from-blackboard">Blackboard</a>
+  <a href="#17-connect-your-calendars">Calendars</a>
   ·
   <a href="src/README.md">Developer guide</a>
   ·
@@ -68,7 +68,7 @@ Built for **CIS 641 (Software Engineering)** at Grand Valley State University.
 | **Suggested edits** | People who can only **view** a shared page click **Suggest edits**, change their own copy and send it. The owner sees what changed line by line (added in green, removed in red) and clicks **Accept** (the old version stays in Page history) or **Reject** |
 | **Lock page** | **⋯ › Lock page** stops everyone, the owner included, from changing a page (by typing, live editing or the AI) until it is unlocked |
 | **Inbox** | 🔔 **Inbox** in the sidebar, with a count of unread items: pages shared with you, @mentions, comments and replies, suggested edits, study groups and meetings. Click one to go straight to it |
-| **Connect Blackboard** | Paste your Blackboard calendar link once (Calendar › Calendar settings › Share calendar) and StudyPilot imports every course and deadline, guesses assignment / quiz / exam / project, and checks again every few hours: new deadlines are added, moved ones are updated, nothing is added twice, and items you delete stay deleted. Canvas and Moodle calendar links work too. The link is stored encrypted and never shown again |
+| **Connected calendars** | Connect **Blackboard, Canvas, Moodle, Google Calendar, Outlook, Apple Calendar** or any calendar's private `.ics` link (up to 8). Each one can add its **deadlines** (courses are created; assignment / quiz / exam / project guessed) and show its **events** (classes, work, meetings, including repeating ones) in **Study Schedule**, where Ask AI also sees them as busy times. StudyPilot reads every calendar again every few hours: new deadlines are added, moved ones are updated, nothing is added twice, and deleted items stay deleted. Links are stored encrypted and never shown again |
 | **Messages** | Private chats from anyone's profile (**Message**), with reactions, "Seen", reporting and the same blocking as People. Contacts chat right away; someone who isn't a contact yet sends a **message request**: it waits in the other person's **Requests** tab, they get an **email** (at most one a day per conversation), and they reply or accept to start chatting, or delete it. Until then the sender can send up to 3 messages and doesn't see whether they were read |
 | **People** | Like GroupMe: a **profile** (picture, major, year, about you), **People you may know** from the same school email domain, your study groups and your contacts' contacts, each with a reason (*In CIS 641 with you*, *In Team X*, *2 mutual contacts*). **Add** sends a request by email, notification and push; once accepted you are **contacts**, see each other's email and can invite each other to a study group in one click. Hide your profile, choose whether your course codes show, and **block** anyone |
 | **Live co-editing** | Everyone who can edit a shared page sees the changes **as they are typed**, with each person's colored cursor and name, and their faces at the top of the page |
@@ -87,7 +87,7 @@ Built for **CIS 641 (Software Engineering)** at Grand Valley State University.
 
 - **Tips on the Dashboard (December 2026):** six short animations at the bottom of the Dashboard show how to import from Blackboard, plan your week, use Ask AI, take notes, make a study group and message a classmate. Click one to watch it larger, or hide the tips.
 - **Messages (December 2026):** private chats from any profile. Messages from people who aren't your contacts arrive as message requests, by email too, and wait in a Requests tab until you accept.
-- **Connect Blackboard (December 2026):** import all your courses, assignments, quizzes and exams from Blackboard with your calendar link, kept up to date automatically (Courses page, or the dashboard on a new account).
+- **Connected calendars (December 2026):** import courses and deadlines from Blackboard, Canvas or Moodle, and show classes, work and meetings from Google Calendar, Outlook or Apple Calendar in Study Schedule, all kept up to date (Courses or Study Schedule page).
 - **Ask AI reads whole files (December 2026):** attach a PDF, slide deck, Word or Excel file of up to about 250 pages. The whole file is read; for each question the AI gets the most relevant passages (or pieces spread over the whole file for *summarize*, *quiz me* or *study guide*, and always the page or slide you name), and it says which page or slide its answer comes from. Files stay available for the whole conversation, also after you reopen a saved chat.
 - **Gemini, with Groq as a backup (December 2026):** Ask AI and the Notes AI now run on Google Gemini. When Gemini's free plan runs out, the same question goes to Groq automatically, so students never see an error.
 - **People (December 2026):** profiles, *People you may know* from your school, contact requests by email and notification, one-click group invitations for contacts, and blocking. See [Find classmates](#16-find-classmates).
@@ -347,9 +347,20 @@ Change a property's type or options from its column menu: **Select** and **Statu
 
 Click **People** in the sidebar. Click **Edit profile** to add your major, year and a few words about yourself (your name and picture are changed in Settings › Account). Under **People you may know** you see classmates from your school (the same school email, so mail.gvsu.edu and gvsu.edu count as one school), people in your study groups and contacts of your contacts, each with the reason. Click **Add**: they get an email and a notification, and choose **Accept** or **Decline** (in their 🔔 Inbox or on the People page). Search by name, or type someone's exact email. Open anyone's profile to see what you have in common, **Invite to a group** or **Block** them. In **Edit profile** you can hide your profile from people at your school and choose whether your course codes show.
 
-### 17. Import from Blackboard
+### 17. Connect your calendars
 
-Open **Courses** (or the Dashboard on a new account) and click **Connect Blackboard**. In Blackboard, open **Calendar**, click **⚙ Calendar settings**, then **Share calendar**, and copy the link (it ends in `.ics`). Paste it and click **Import my courses**: your courses and every assignment, quiz, exam and project are added. StudyPilot reads the link again every few hours (or when you press **Sync now**), adds new deadlines and moves changed ones. **Disconnect** stops the updates and keeps what was imported. Canvas and Moodle calendar links work the same way.
+Open **Courses** or **Study Schedule** and click **Connect a calendar**, then pick where your calendar is. The app shows how to copy its private link:
+
+| Calendar | Where the link is |
+|---|---|
+| Blackboard | Calendar › ⚙ Calendar settings › Share calendar |
+| Canvas | Calendar › Calendar Feed (bottom right) |
+| Google Calendar | calendar.google.com › ⚙ Settings › your calendar › Integrate calendar › Secret address in iCal format |
+| Outlook | Outlook on the web › ⚙ Settings › Calendar › Shared calendars › Publish a calendar › ICS link |
+| Apple Calendar | Calendar app › right-click the calendar › Share Calendar › Public Calendar › copy the link |
+| Moodle / other | Calendar › Export calendar › Get calendar URL, or any link ending in `.ics` |
+
+Paste it and choose what to import: **deadlines** (courses and assignments, quizzes and exams) and/or **events** (classes, work and meetings, shown in grey in Study Schedule for the next 10 weeks). StudyPilot reads each calendar again every few hours, or when you press **Sync now**. **Disconnect** stops the updates and keeps the imported deadlines.
 
 ### 18. Send a message
 

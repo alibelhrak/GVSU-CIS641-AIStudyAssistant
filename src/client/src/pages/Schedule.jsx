@@ -5,6 +5,7 @@ import { useData } from '../lib/store.jsx';
 import { addDays, fmtH, iso, today0, todayIso } from '../lib/dates.js';
 import { CourseSelect } from '../components.jsx';
 import { useTheme } from '../lib/theme.jsx';
+import { ConnectCalendars, useCalendarEvents } from '../lib/lms.jsx';
 
 const blank = () => ({ course: '', date: todayIso(), startTime: '18:00', hours: 1.5, note: '' });
 const short = (d) => d.toLocaleDateString(locale(), { month: 'short', day: 'numeric' });
@@ -27,6 +28,7 @@ export default function Schedule() {
   // first day of the week: Monday, or Sunday if the student chose it in Settings
   const monday = addDays(t, -(weekStart === 'sun' ? t.getDay() : (t.getDay() + 6) % 7) + offset * 7);
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  const events = useCalendarEvents(iso(days[0]), iso(days[6]));
 
   return (
     <div className="view">
@@ -62,6 +64,14 @@ export default function Schedule() {
                   {tasks.filter((k) => k.dueDate === di && !k.done).map((k) => (
                     <div className="dl" key={k.id}>Due: {course(k.course).code} {k.title}</div>
                   ))}
+                  {/* Events from connected calendars (classes, meetings, work): read-only */}
+                  {events.filter((ev) => ev.date === di).map((ev) => (
+                    <div className="evt" key={ev.id} title={[ev.title, ev.location, ev.calendar].filter(Boolean).join(' · ')}>
+                      <span className="t">{ev.start ? `${ev.start}${ev.end ? `–${ev.end}` : ''}` : 'All day'}</span>
+                      <b data-no-translate>{ev.title}</b>
+                      {ev.location && <span data-no-translate>{ev.location}</span>}
+                    </div>
+                  ))}
                   {/* Study sessions on this day */}
                   {sessions.filter((s) => s.date === di).map((s) => {
                     const c = course(s.course);
@@ -87,8 +97,9 @@ export default function Schedule() {
             })}
           </div>
         </div>
-        <p className="note">Tick a session when you finish it and the hours count toward your progress. Red boxes are deadlines.</p>
+        <p className="note">Tick a session when you finish it and the hours count toward your progress. Red boxes are deadlines; grey boxes are events from your connected calendars.</p>
       </div>
+      <ConnectCalendars />
     </div>
   );
 }

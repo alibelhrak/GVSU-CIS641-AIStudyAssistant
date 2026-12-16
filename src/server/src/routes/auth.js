@@ -4,7 +4,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { User, Course, Task, StudySession, StudyLog, Material, Recommendation, Conversation, Note, Folder, Feedback, PushSub, ReminderLog, Group, GroupMessage, Report, GroupMeeting, NoteVersion, NoteMessage, NoteComment, NoteSuggestion, Notification, ChatRead, NoteFile, Contact, DmThread, DirectMessage } from '../models/index.js';
+import { User, Course, Task, StudySession, StudyLog, Material, Recommendation, Conversation, Note, Folder, Feedback, PushSub, ReminderLog, Group, GroupMessage, Report, GroupMeeting, NoteVersion, NoteMessage, NoteComment, NoteSuggestion, Notification, ChatRead, NoteFile, Contact, DmThread, DirectMessage, CalendarEvent, CalendarLink } from '../models/index.js';
 import { unlink as unlinkZoom } from '../services/zoom.js';
 import { deleteGroups } from './groups.js';
 import { deleteForever } from '../services/trash.js';
@@ -421,6 +421,8 @@ r.delete('/me', requireAuth, h(async (req, res) => {
   const dms = await DmThread.find({ users: me }).select('_id').lean();   // private chats (Messages)
   await DirectMessage.deleteMany({ thread: { $in: dms.map((t) => t._id) } });
   await DmThread.deleteMany({ users: me });
+  await CalendarEvent.deleteMany({ user: me });   // connected calendars
+  await CalendarLink.deleteMany({ user: me });
   await User.updateMany({ blocked: me }, { $pull: { blocked: me } }).catch(() => {});
   for (const M of [GroupMessage, NoteMessage]) await M.updateMany({ 'reactions.user': me }, { $pull: { reactions: { user: me } } }).catch(() => {});
   await GroupMeeting.deleteMany({ createdBy: me });

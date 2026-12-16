@@ -60,7 +60,7 @@ export function createApp() {
   app.use('/api/groups', groupRoutes);
   app.use('/api/people', peopleRoutes);           // profiles, suggestions and contacts
   app.use('/api/messages', messageRoutes);        // private chats between two people
-  app.use('/api/lms', lmsRoutes);                 // Connect Blackboard (school calendar link)
+  app.use('/api/calendars', lmsRoutes);           // connected calendars: Blackboard, Google, Outlook, Apple…
   app.use('/api/zoom', zoomRoutes);
   app.use('/api/links', linkRoutes);
   app.use('/api/search', searchRoutes);

@@ -1,7 +1,7 @@
 // Connect Blackboard: reading a school calendar feed (.ics) into courses and deadlines
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseIcs, localTime, courseOf, typeOf, checkLink, seal, unseal, serviceOf } from '../src/services/lms.js';
+import { parseIcs, localTime, courseOf, typeOf, checkLink, seal, unseal, serviceOf, isDeadline, occurrences, expandEvents } from '../src/services/lms.js';
 
 const ICS = [
   'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Blackboard Inc.//Learn//EN',
@@ -57,4 +57,39 @@ test('the stored link is encrypted and can be read back', () => {
   assert.ok(!box.includes('gvsu'));
   assert.equal(unseal(box), 'https://mybb.gvsu.edu/webapps/calendar/calendarFeed/abc/learn.ics');
   assert.equal(serviceOf('https://gvsu.instructure.com/feeds/calendars/user_x.ics'), 'Canvas');
+});
+
+test('recognizes Google, Outlook, Apple and school calendars', () => {
+  assert.equal(serviceOf('https://calendar.google.com/calendar/ical/x%40gmail.com/private-abc/basic.ics'), 'Google Calendar');
+  assert.equal(serviceOf('https://outlook.office365.com/owa/calendar/abc/def/calendar.ics'), 'Outlook');
+  assert.equal(serviceOf('https://p42-caldav.icloud.com/published/2/abc'), 'Apple Calendar');
+  assert.equal(serviceOf('https://mybb.gvsu.edu/webapps/calendar/calendarFeed/abc/learn.ics'), 'Blackboard');
+  assert.equal(serviceOf('https://example.org/cal.ics'), 'Calendar');
+});
+
+test('a personal calendar only gives deadlines that say so and name a course', () => {
+  const ev = (summary, extra = {}) => ({ summary, start: '20261218', allDay: true, ...extra });
+  assert.equal(isDeadline(ev("Mom's birthday"), false), false);
+  assert.equal(isDeadline(ev('CIS 641 homework 5 due'), false), true);
+  assert.equal(isDeadline(ev('Quiz'), false), false);
+  assert.equal(isDeadline(ev("Mom's birthday"), true), true);   // from Blackboard, every one-off item is a deadline
+});
+
+test('repeating classes: weekly on Monday and Wednesday, with a skipped day', () => {
+  const days = occurrences('2027-01-11', 'FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270131T235959Z', '2027-01-01', '2027-02-28', new Set(['2027-01-18']));
+  assert.deepEqual(days, ['2027-01-11', '2027-01-13', '2027-01-20', '2027-01-25', '2027-01-27']);
+  assert.deepEqual(occurrences('2027-01-11', 'FREQ=DAILY;COUNT=3', '2027-01-12', '2027-01-31'), ['2027-01-12', '2027-01-13']);
+});
+
+test('expands a Google-style class into local times, also with an Outlook time zone name', () => {
+  const ics = ['BEGIN:VCALENDAR',
+    'BEGIN:VEVENT', 'UID:class-1', 'DTSTART;TZID=America/Detroit:20270111T100000', 'DTEND;TZID=America/Detroit:20270111T111500',
+    'RRULE:FREQ=WEEKLY;BYDAY=MO,WE', 'EXDATE;TZID=America/Detroit:20270113T100000', 'SUMMARY:CIS 641 lecture', 'LOCATION:MAK B-1-120', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:work', 'DTSTART;TZID=Eastern Standard Time:20270112T170000', 'DTEND;TZID=Eastern Standard Time:20270112T210000', 'SUMMARY:Work shift', 'END:VEVENT',
+    'END:VCALENDAR'].join('\r\n');
+  const out = expandEvents(parseIcs(ics), '2027-01-11', '2027-01-17', 'America/Detroit');
+  assert.deepEqual(out.map((e) => [e.date, e.start, e.end, e.title]), [
+    ['2027-01-11', '10:00', '11:15', 'CIS 641 lecture'],
+    ['2027-01-12', '17:00', '21:00', 'Work shift'],
+  ]);
 });

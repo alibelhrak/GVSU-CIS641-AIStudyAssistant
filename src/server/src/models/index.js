@@ -145,6 +145,7 @@ export const Task = model('Task', new Schema({
   extUid: { type: String, maxlength: 300 },
   extSource: { type: String, maxlength: 30 },
   extTitle: { type: String, maxlength: 200 },
+  extCal: { type: Schema.Types.ObjectId, ref: 'CalendarLink' },
 }, opts).index({ user: 1, extUid: 1 }));
 
 export const StudySession = model('StudySession', new Schema({
@@ -438,3 +439,34 @@ export const DirectMessage = model('DirectMessage', new Schema({
   text: { type: String, required: true, trim: true, maxlength: 2000 },
   reactions: [{ _id: false, user: { type: Schema.Types.ObjectId, ref: 'User', required: true }, emoji: { type: String, required: true } }],
 }, opts).index({ thread: 1, createdAt: -1 }).index({ thread: 1, updatedAt: -1 }));
+
+/**
+ * A calendar the student connected by its private link (.ics): Blackboard, Canvas, Moodle, Google Calendar,
+ * Outlook, Apple Calendar or any other. `deadlines`: its assignments and exams become tasks. `events`: its
+ * events (classes, meetings, work) show in Study Schedule. The link is encrypted and never sent to the browser.
+ */
+export const CalendarLink = model('CalendarLink', new Schema({
+  user: ref('User'),
+  link: { type: String, required: true },
+  service: { type: String, default: 'Calendar', maxlength: 30 },
+  label: { type: String, default: '', trim: true, maxlength: 60 },
+  deadlines: { type: Boolean, default: true },
+  events: { type: Boolean, default: false },
+  lastSync: Date,
+  lastError: { type: String, default: '' },
+  items: { type: Number, default: 0 },          // deadlines in the feed
+  eventCount: { type: Number, default: 0 },     // events shown in Study Schedule
+  ignored: { type: [String], default: undefined },   // imported deadlines the student deleted
+}, { ...opts, toJSON: { ...opts.toJSON, transform: (doc, ret) => { opts.toJSON.transform(doc, ret); delete ret.link; delete ret.ignored; return ret; } } }));
+
+/** An event from a connected calendar, shown (read-only) in Study Schedule. Replaced on every sync. */
+export const CalendarEvent = model('CalendarEvent', new Schema({
+  user: ref('User'),
+  cal: ref('CalendarLink'),
+  uid: { type: String, maxlength: 300 },
+  title: { type: String, default: '', maxlength: 200 },
+  date: isoDate,
+  start: { type: String, default: '' },   // "HH:MM", '' for an all-day event
+  end: { type: String, default: '' },
+  location: { type: String, default: '', maxlength: 200 },
+}, opts).index({ user: 1, date: 1 }));

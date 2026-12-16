@@ -460,7 +460,7 @@ const FEATURES = [
   { icon: 'spark', title: 'AI recommendations', text: 'Get told which course to focus on next, with a ready-made plan you can accept in one click.' },
   { icon: 'database', title: 'Databases', text: 'Track assignments or readings as a table, a board you drag cards across, a calendar or a gallery.', hot: true },
   { icon: 'users', title: 'Study groups', text: 'A group chat, shared deadlines and pages, and Zoom meetings. Classmates join when they accept your invitation.', hot: true },
-  { icon: 'link', title: 'Import from Blackboard', text: 'Paste your Blackboard calendar link once: every course, assignment, quiz and exam is added and kept up to date.', hot: true },
+  { icon: 'link', title: 'Import your calendars', text: 'Blackboard, Canvas, Google Calendar, Outlook or Apple Calendar: deadlines are added, classes and work show in your schedule, and everything stays up to date.', hot: true },
   { icon: 'user', title: 'People', text: 'A profile, classmates from your school you may know, and contacts you can invite to a group in one click.' },
   { icon: 'mail', title: 'Messages', text: 'Private chats with classmates. People who aren’t your contacts send a request, by email too, that you accept or delete.', hot: true },
   { icon: 'comment', title: 'Comments & suggested edits', text: 'Edit pages together live, talk about any sentence, and review suggestions before they change your page.' },
@@ -536,7 +536,7 @@ export default function Landing() {
             <a href="#notes">Notes</a>
             <a href="#databases">Databases</a>
             <a href="#together">Together</a>
-            <a href="#blackboard">Blackboard</a>
+            <a href="#blackboard">Calendars</a>
             <a href="#people">People</a>
             <a href="#code">Code</a>
             <a href="#how">How the AI works</a>
@@ -555,7 +555,7 @@ export default function Landing() {
 
       <section className="hero lp-wrap" id="top">
         <div className="hero-glow" aria-hidden="true" />
-        <a className="eyebrow new-pill" href="#blackboard" data-reveal><b>New</b><span>Import from Blackboard · Messages</span><Icon name="arrow" size={13} /></a>
+        <a className="eyebrow new-pill" href="#blackboard" data-reveal><b>New</b><span>Import Blackboard, Google Calendar, Outlook… · Messages</span><Icon name="arrow" size={13} /></a>
         <h1 data-reveal>Know exactly<br /><span className="grad">what to study next.</span></h1>
         <p className="hero-sub" data-reveal>
           Courses, deadlines, study sessions, notes and an AI study coach in one place. The assistant looks at what is due
@@ -660,14 +660,15 @@ export default function Landing() {
 
       <section className="lp-section lp-wrap showcase flip" id="blackboard">
         <div className="sc-text" data-reveal>
-          <span className="eyebrow"><Icon name="link" size={14} /> Import from Blackboard</span>
+          <span className="eyebrow"><Icon name="link" size={14} /> Import your calendars</span>
           <h2>Your whole semester, set up in one minute.</h2>
-          <p className="muted">No typing courses and deadlines by hand. Paste your Blackboard calendar link once, and StudyPilot does the rest.</p>
+          <p className="muted">No typing courses and deadlines by hand. Connect Blackboard, Canvas, Google Calendar, Outlook, Apple Calendar or any calendar link once, and StudyPilot does the rest.</p>
           <ul className="sc-list">
             <li><Icon name="book" size={16} /><span><b>Every course</b> is created with its real name: "CIS 641 · Intro to Systems Engineering".</span></li>
             <li><Icon name="check" size={16} /><span><b>Every assignment, quiz, exam and project</b> is added with its due date, in your time zone.</span></li>
+            <li><Icon name="calendar" size={16} /><span><b>Your classes, work and meetings</b> from Google, Outlook or Apple Calendar show in Study Schedule, and Ask AI plans study time around them.</span></li>
             <li><Icon name="refresh" size={16} /><span><b>Kept up to date:</b> new deadlines appear and moved ones change by themselves, every few hours. Nothing is added twice.</span></li>
-            <li><Icon name="shield" size={16} /><span><b>Private:</b> your link is stored encrypted and only due dates are read. Canvas and Moodle links work too.</span></li>
+            <li><Icon name="shield" size={16} /><span><b>Private:</b> your links are stored encrypted and only read, never changed. Disconnect anytime.</span></li>
           </ul>
         </div>
         <div data-reveal style={{ transitionDelay: '.1s' }}><BlackboardShowcase /></div>

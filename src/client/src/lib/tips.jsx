@@ -10,8 +10,8 @@ import { t } from './i18n.jsx';
 import { Icon } from '../icons.jsx';
 
 const TIPS = [
-  { id: 'blackboard', icon: 'link', title: 'Import from Blackboard', to: '/courses', go: 'Open Courses',
-    steps: ['In Blackboard: Calendar › ⚙ Calendar settings › Share calendar, and copy the link.', 'In Courses, click Connect Blackboard and paste it.', 'Your courses and deadlines appear, and stay up to date.'] },
+  { id: 'calendars', icon: 'link', title: 'Import your calendars', to: '/courses', go: 'Open Courses',
+    steps: ['In Courses, click Connect a calendar: Blackboard, Canvas, Google Calendar, Outlook, Apple Calendar or any link.', 'Follow the steps shown to copy its private link, and paste it.', 'Deadlines are added, classes and work show in Study Schedule, and everything stays up to date.'] },
   { id: 'plan', icon: 'spark', title: 'Plan your week', to: '/', go: 'See suggestions',
     steps: ['"What to study next" shows what needs time first.', 'Click Accept and add to schedule.', 'The sessions appear in Study Schedule. Tick them off when done.'] },
   { id: 'ask-ai', icon: 'chat', title: 'Ask AI to do it for you', to: '/chat', go: 'Open Ask AI',

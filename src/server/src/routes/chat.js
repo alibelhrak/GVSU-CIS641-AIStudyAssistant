@@ -18,7 +18,7 @@
  */
 import { Router } from 'express';
 import { config, chatEnabled } from '../config.js';
-import { Course, Task, StudySession, StudyLog, Recommendation, User, Note, Material, Group, GroupTask, GroupMeeting } from '../models/index.js';
+import { Course, Task, StudySession, StudyLog, Recommendation, User, Note, Material, Group, GroupTask, GroupMeeting, CalendarEvent } from '../models/index.js';
 import { h, HttpError } from '../middleware/error.js';
 import { addDays, buildCandidates, daysBetween } from '../services/recommendationEngine.js';
 import { TOOLS, runTool } from '../services/chatTools.js';
@@ -118,6 +118,14 @@ async function studentContext(userId, today) {
     lines.push(`- ${g.name} (${g.members.length} members)`);
     for (const t of groupTasks.filter((x) => String(x.group) === gid)) lines.push(`  - shared deadline: ${t.type} "${t.title}" due ${t.dueDate}`);
     for (const m of meetings.filter((x) => String(x.group) === gid)) lines.push(`  - meeting: ${m.topic} at ${new Date(m.start).toISOString().slice(0, 16).replace('T', ' ')} UTC`);
+  }
+
+  // Events from the student's connected calendars (classes, work…): plan study time around them
+  const until = new Date(new Date(`${today}T12:00:00Z`).getTime() + 7 * 86400000).toISOString().slice(0, 10);
+  const busy = await CalendarEvent.find({ user: userId, date: { $gte: today, $lte: until } }).sort({ date: 1, start: 1 }).limit(60).lean();
+  if (busy.length) {
+    lines.push('', 'Busy times from their connected calendars (next 7 days; do not plan study sessions over these):');
+    for (const e of busy) lines.push(`- ${e.date} ${e.start ? `${e.start}${e.end ? `-${e.end}` : ''}` : 'all day'}: ${e.title}`);
   }
 
   if (recs.length) {

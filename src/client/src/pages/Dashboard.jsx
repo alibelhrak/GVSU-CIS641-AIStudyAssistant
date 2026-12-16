@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ConnectBlackboard } from '../lib/lms.jsx';
+import { ConnectCalendars } from '../lib/lms.jsx';
 import { Tips } from '../lib/tips.jsx';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
@@ -121,7 +121,7 @@ export default function Dashboard() {
   if (!courses.length) {
     return (
       <div className="view">
-        <ConnectBlackboard />
+        <ConnectCalendars />
         <div className="panel">
           <h2>Or add your courses yourself</h2>
           <p className="muted">Once you have a course, add its assignments and exams. The assistant uses your deadlines and study time to suggest what to work on.</p>
