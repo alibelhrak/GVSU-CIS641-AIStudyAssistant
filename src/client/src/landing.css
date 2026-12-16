@@ -85,9 +85,7 @@
 .pv-ws{display:flex;align-items:center;gap:8px;padding:4px 6px 10px;font-size:.8rem}
 .pv-avatar{width:22px;height:22px;border-radius:6px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;font-size:.72rem}
 .pv-nav{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;color:var(--muted)}
-.pv-nav span{width:12px;height:12px;border-radius:3px;border:1.5px solid currentColor;opacity:.6}
 .pv-nav.on{background:var(--accent-soft);color:var(--fg);font-weight:600}
-.pv-nav.on span{border-color:var(--accent);opacity:1}
 .pv-label{font-size:.66rem;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);padding:12px 8px 4px;font-weight:600}
 .pv-course{display:flex;align-items:center;gap:8px;padding:4px 8px;color:var(--muted)}
 .pv-course i{width:7px;height:7px;border-radius:50%}
@@ -429,3 +427,22 @@
 .sc-add.sent{background:var(--surface-2);color:var(--muted)}
 .sc-add.contact{background:var(--accent-soft);color:var(--accent);animation:sc-in .3s var(--ease) both}
 @media (max-width:680px){.sc-people-body{height:400px;padding:12px}.sc-people-grid{gap:6px}.sc-person em{display:none}}
+
+/* Hero preview: the sidebar as it looks in the app today */
+.pv-side{gap:1px}
+.pv-ws{padding:4px 6px 8px}
+.pv-ws-text{display:grid;min-width:0;line-height:1.2}
+.pv-ws-text b{font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv-ws-text em{font-style:normal;font-size:.62rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv-avatar{width:24px;height:24px;flex:none}
+.pv-nav{position:relative;gap:8px;padding:4px 8px;font-size:.76rem}
+.pv-nav svg{flex:none;opacity:.85}
+.pv-nav-label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv-nav.on{background:var(--hover);color:var(--fg)}
+.pv-nav.on svg{color:var(--accent);opacity:1}
+.pv-nav.on::before{content:"";position:absolute;left:-8px;top:6px;bottom:6px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+.pv-count{flex:none;min-width:16px;height:16px;padding:0 5px;border-radius:999px;display:grid;place-items:center;font-size:.6rem;font-weight:700;background:var(--accent);color:var(--accent-ink,#fff)}
+.pv-label{padding:10px 8px 3px}
+.pv-hello{display:flex;align-items:center;gap:10px}
+.pv-hello-icon{width:34px;height:34px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center;font-size:1.15rem}
+.pv-float.f2{bottom:auto;top:64%;left:26%}

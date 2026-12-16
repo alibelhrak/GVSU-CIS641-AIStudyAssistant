@@ -370,17 +370,18 @@ function AppPreview() {
         </div>
         <div className="pv-body">
           <div className="pv-side">
-            <div className="pv-ws"><span className="pv-avatar">A</span><b>Ali's Study Space</b></div>
-            {['Dashboard', 'Courses', 'Assignments & Exams', 'Study Schedule', 'Materials', 'Notes', 'Ask AI'].map((t, k) => (
-              <div key={t} className={`pv-nav ${k === 0 ? 'on' : ''}`}><span />{t}</div>
+            <div className="pv-ws"><span className="pv-avatar">A</span><span className="pv-ws-text"><b>Ali's Study Space</b><em>ali@mail.gvsu.edu</em></span></div>
+            {[['search', 'Search'], ['bell', 'Inbox', 2], ['home', 'Dashboard', 3], ['book', 'Courses'], ['check', 'Assignments & Exams', 4],
+              ['calendar', 'Study Schedule'], ['clip', 'Materials'], ['note', 'Notes'], ['users', 'Study groups'], ['user', 'People'], ['chat', 'Ask AI']].map(([icon, label, n]) => (
+              <div key={label} className={`pv-nav ${label === 'Dashboard' ? 'on' : ''}`}><Icon name={icon} size={14} /><span className="pv-nav-label">{t(label)}</span>{n && <span className="pv-count">{n}</span>}</div>
             ))}
-            <p className="pv-label">My courses</p>
+            <p className="pv-label">{t('My courses')}</p>
             {[['CIS 641', '#2383e2'], ['CIS 678', '#e0782e'], ['STA 610', '#2f9e6f']].map(([c, col]) => (
               <div key={c} className="pv-course"><i style={{ background: col }} />{c}</div>
             ))}
           </div>
           <div className="pv-main">
-            <p className="pv-hello">🧭 Good afternoon, Ali</p>
+            <p className="pv-hello"><span className="pv-hello-icon">🧭</span>Good afternoon, Ali</p>
             <div className="pv-grid">
               <div className="pv-card pv-ai">
                 <div className="pv-head"><b>What to study next</b><span className="pv-tag">✦ AI</span></div>
