@@ -298,10 +298,11 @@ export const GroupTask = model('GroupTask', new Schema({
 /** A report about a shared page or a group chat message, for the app's moderator to review */
 export const REPORT_REASONS = ['harassment', 'hate', 'sexual', 'violence', 'spam', 'privacy', 'cheating', 'other'];
 export const Report = model('Report', new Schema({
-  kind: { type: String, enum: ['page', 'message', 'note_message'], required: true },
+  kind: { type: String, enum: ['page', 'message', 'note_message', 'dm'], required: true },
   note: { type: Schema.Types.ObjectId, ref: 'Note', default: null },
   message: { type: Schema.Types.ObjectId, ref: 'GroupMessage', default: null },
   noteMessage: { type: Schema.Types.ObjectId, ref: 'NoteMessage', default: null },   // a message in a page's chat
+  dm: { type: Schema.Types.ObjectId, ref: 'DirectMessage', default: null },           // a private message
   group: { type: Schema.Types.ObjectId, ref: 'Group', default: null },
   author: { type: Schema.Types.ObjectId, ref: 'User', default: null },     // who wrote the reported content
   reporter: { type: Schema.Types.ObjectId, ref: 'User', default: null },   // null: someone without an account (public link)
@@ -359,7 +360,7 @@ export const NoteMessage = model('NoteMessage', new Schema({
 
 /** When each person last looked at a chat (a study group's, or a shared page's): shows "Seen by …" */
 export const ChatRead = model('ChatRead', new Schema({
-  kind: { type: String, enum: ['group', 'note'], required: true },
+  kind: { type: String, enum: ['group', 'note', 'dm'], required: true },
   ref: { type: Schema.Types.ObjectId, required: true },
   user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   at: { type: Date, default: Date.now },
@@ -369,7 +370,7 @@ export const ChatRead = model('ChatRead', new Schema({
 export const Notification = model('Notification', new Schema({
   user: ref('User'),                                                         // who it is for
   actor: { type: Schema.Types.ObjectId, ref: 'User', default: null },       // who did it
-  kind: { type: String, enum: ['share', 'group', 'invite', 'mention', 'comment', 'meeting', 'suggestion', 'contact'], required: true },
+  kind: { type: String, enum: ['share', 'group', 'invite', 'mention', 'comment', 'meeting', 'suggestion', 'contact', 'message'], required: true },
   title: { type: String, default: '', maxlength: 300 },
   body: { type: String, default: '', maxlength: 500 },
   url: { type: String, default: '', maxlength: 300 },
@@ -414,3 +415,26 @@ export const Contact = model('Contact', new Schema({
   to: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   status: { type: String, enum: ['pending', 'accepted'], default: 'pending' },
 }, { timestamps: true }).index({ from: 1, to: 1 }, { unique: true }));
+
+/**
+ * A private conversation between two people (Messages). `users` is sorted, so there is one per pair.
+ * Between contacts it is 'open'. Someone who isn't a contact starts a 'request': it waits in the other
+ * person's Message requests (and they get an email) until they reply or accept.
+ */
+export const DmThread = model('DmThread', new Schema({
+  users: { type: [{ type: Schema.Types.ObjectId, ref: 'User' }], required: true },
+  key: { type: String, required: true, unique: true },               // "<id>:<id>", smaller id first
+  status: { type: String, enum: ['open', 'request'], default: 'open' },
+  requester: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+  lastAt: { type: Date, default: Date.now },
+  lastText: { type: String, default: '', maxlength: 140 },
+  lastFrom: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+  emailedAt: { type: Date, default: null },                           // last request email (at most one a day)
+}, opts).index({ users: 1, lastAt: -1 }));
+
+export const DirectMessage = model('DirectMessage', new Schema({
+  thread: ref('DmThread'),
+  user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  text: { type: String, required: true, trim: true, maxlength: 2000 },
+  reactions: [{ _id: false, user: { type: Schema.Types.ObjectId, ref: 'User', required: true }, emoji: { type: String, required: true } }],
+}, opts).index({ thread: 1, createdAt: -1 }).index({ thread: 1, updatedAt: -1 }));

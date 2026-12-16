@@ -8,7 +8,7 @@ import { Icon } from '../icons.jsx';
 import { Face } from './NoteShare.jsx';
 import { useInvites, answerInvite } from './Groups.jsx';
 
-const KIND_ICON = { share: 'share', group: 'users', invite: 'mail', mention: 'link', comment: 'comment', meeting: 'video', suggestion: 'pencil', contact: 'user' };
+const KIND_ICON = { share: 'share', group: 'users', invite: 'mail', mention: 'link', comment: 'comment', meeting: 'video', suggestion: 'pencil', contact: 'user', message: 'mail' };
 const ago = (at) => {
   const s = (Date.now() - new Date(at)) / 1000;
   if (s < 60) return t('now');

@@ -167,6 +167,31 @@ const T = {
   },
   untitled: { en: 'Untitled', fr: 'Sans titre', es: 'Sin título', ar: 'بلا عنوان', zh: '无标题', hi: 'बिना शीर्षक' },
 };
+T.dmSubject = {
+  en: '{from} sent you a message on StudyPilot',
+  fr: '{from} vous a envoyé un message sur StudyPilot',
+  es: '{from} te envió un mensaje en StudyPilot',
+  ar: 'أرسل لك {from} رسالة على StudyPilot',
+  zh: '{from} 在 StudyPilot 上给你发了一条消息',
+  hi: '{from} ने आपको StudyPilot पर एक संदेश भेजा',
+};
+T.dmBody = {
+  en: 'You aren\'t contacts yet, so it is waiting in your Message requests. Reply or accept to chat; they won\'t know you have read it until you do.',
+  fr: 'Vous n’êtes pas encore contacts : le message attend dans vos Demandes de message. Répondez ou acceptez pour discuter ; la personne ne saura pas que vous l’avez lu avant.',
+  es: 'Aún no son contactos, así que espera en tus Solicitudes de mensajes. Responde o acepta para chatear; no sabrán que lo leíste hasta entonces.',
+  ar: 'لستما جهتي اتصال بعد، لذا الرسالة في طلبات الرسائل. رُدّ أو اقبل للدردشة؛ لن يعرف المرسل أنك قرأتها قبل ذلك.',
+  zh: '你们还不是联系人，所以这条消息在“消息请求”中等待。回复或接受后即可聊天；在此之前对方不会知道你已读。',
+  hi: 'आप अभी संपर्क नहीं हैं, इसलिए यह संदेश अनुरोधों में इंतज़ार कर रहा है। चैट करने के लिए जवाब दें या स्वीकार करें; तब तक उन्हें पता नहीं चलेगा कि आपने पढ़ लिया।',
+};
+T.dmButton = { en: 'Open the message', fr: 'Ouvrir le message', es: 'Abrir el mensaje', ar: 'افتح الرسالة', zh: '打开消息', hi: 'संदेश खोलें' };
+T.dmWhy = {
+  en: 'You got this email because {from} messaged you on StudyPilot. If you don\'t want messages from them, delete the request or block them.',
+  fr: 'Vous recevez cet e-mail car {from} vous a écrit sur StudyPilot. Si vous ne voulez pas de ses messages, supprimez la demande ou bloquez cette personne.',
+  es: 'Recibes este correo porque {from} te escribió en StudyPilot. Si no quieres sus mensajes, elimina la solicitud o bloquéale.',
+  ar: 'وصلك هذا البريد لأن {from} راسلك على StudyPilot. إن لم ترغب في رسائله، احذف الطلب أو احظره.',
+  zh: '你收到这封邮件是因为 {from} 在 StudyPilot 上给你发了消息。如果不想收到对方的消息，可以删除请求或屏蔽对方。',
+  hi: 'आपको यह ईमेल इसलिए मिला क्योंकि {from} ने आपको StudyPilot पर संदेश भेजा। अगर आप उनके संदेश नहीं चाहते, तो अनुरोध हटाएँ या उन्हें ब्लॉक करें।',
+};
 T.contactSubject = {
   en: '{from} wants to add you on StudyPilot',
   fr: '{from} veut vous ajouter sur StudyPilot',
@@ -413,5 +438,33 @@ export async function notifyContactRequest({ toId, fromId, about }) {
     await sendPush(to._id, { title: subject, body: about || '', url: path, tag: `contact-${fromId}` });
   } catch (err) {
     console.warn('Contact request notice failed:', err.message);
+  }
+}
+
+/**
+ * A private message. From someone who isn't a contact (a message request): in the Inbox, by email and as a
+ * push notification. Between contacts: a push notification only (the Messages page shows the rest).
+ */
+export async function notifyDirectMessage({ toId, fromId, threadId, text, request }) {
+  try {
+    const path = `/messages/${threadId}`;
+    if (!request) {
+      const from = await User.findById(fromId).select('name').lean();
+      await sendPush(toId, { title: from?.name || 'StudyPilot', body: text.slice(0, 140), url: path, tag: `dm-${threadId}` });
+      return;
+    }
+    const { to, lang, fromName } = await people(toId, fromId);
+    if (!to?.email) return;
+    const name = (to.name || '').split(' ')[0] || to.email;
+    const subject = tr('dmSubject', lang, { from: fromName });
+    const quote = text.length > 400 ? `${text.slice(0, 400)}…` : text;
+    await inbox(to._id, { actor: fromId, kind: 'message', title: subject, body: quote.slice(0, 200), url: path });
+    await sendMail({
+      to: to.email, toName: to.name, subject,
+      ...layout({ lang, title: subject, path, quote, button: tr('dmButton', lang), lines: [tr('hi', lang, { name }), tr('dmBody', lang)], note: tr('dmWhy', lang, { from: fromName }) }),
+    }).catch((err) => console.warn('Email failed:', err.message));
+    await sendPush(to._id, { title: subject, body: quote.slice(0, 140), url: path, tag: `dm-${threadId}` });
+  } catch (err) {
+    console.warn('Message notice failed:', err.message);
   }
 }

@@ -234,6 +234,19 @@ async function person(req, c) {
   if (!viaFriend) throw new HttpError(404, 'Person not found');
   return u;
 }
+/**
+ * Can `meId` see (and so message) `otherId`? Returns { user, contact } or null.
+ * Same rules as their profile: school, study groups, contacts, contacts of contacts; never when blocked.
+ */
+export async function reachable(meId, otherId) {
+  if (!mongoose.isValidObjectId(otherId) || str(meId) === str(otherId)) return null;
+  const c = await circle(meId);
+  try {
+    const u = await person({ params: { id: str(otherId) }, body: {} }, c);
+    return { user: u, contact: c.status.get(str(u._id)) === 'contact', me: c.me };
+  } catch { return null; }
+}
+
 const pair = (a, b) => ({ $or: [{ from: oid(a), to: oid(b) }, { from: oid(b), to: oid(a) }] });
 
 r.get('/blocked', h(async (req, res) => {

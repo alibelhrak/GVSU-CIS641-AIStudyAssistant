@@ -375,6 +375,7 @@ function Profile({ id }) {
         {!p.self && (
           <div className="people-actions">
             <AddButton person={p} big onChange={(status) => setP({ ...p, status })} />
+            <Link className="btn" to={`/messages/new/${p.id}`}><Icon name="mail" size={15} /> {t('Message')}</Link>
             {p.email && notIn.length > 0 && (
               <span className="menu-wrap">
                 <button type="button" className="btn" onClick={() => setMenu((m) => !m)}><Icon name="users" size={15} /> {t('Invite to a group')}</button>

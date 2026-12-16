@@ -33,6 +33,8 @@ import { useResizable } from './lib/resize.jsx';
 const Notes = lazy(() => import('./pages/Notes.jsx'));
 const Groups = lazy(() => import('./pages/Groups.jsx'));
 const People = lazy(() => import('./pages/People.jsx'));
+const Messages = lazy(() => import('./pages/Messages.jsx'));
+import { useMessagesCount } from './pages/MessagesCount.js';
 const PublicNote = lazy(() => import('./pages/PublicNote.jsx'));
 
 const greeting = () => {
@@ -57,6 +59,8 @@ const PAGES = [
     title: () => 'Notes', sub: '' },
   { to: '/groups', label: 'Study groups', icon: 'users', emoji: '👥', element: <Groups />, path: '/groups/:id?',
     title: () => 'Study groups', sub: 'Plan with classmates: shared deadlines, pages you edit together and a group chat.' },
+  { to: '/messages', label: 'Messages', icon: 'mail', emoji: '💬', bare: true, element: <Messages />, path: '/messages/:id?',
+    title: () => 'Messages', sub: 'Private chats with your contacts and classmates.' },
   { to: '/people', label: 'People', icon: 'user', emoji: '🙋', element: <People />, path: '/people/:id?',
     title: () => 'People', sub: 'Your profile, classmates from your school you may know, and your contacts.' },
   { to: '/chat', label: 'Ask AI', icon: 'chat', emoji: '✨', logo: true, element: <Chat />,
@@ -71,7 +75,8 @@ function Sidebar({ onNavigate, onSettings, onTrash, onHide, onLeave, onFind, onI
   const { user } = useAuth();
   const { courses, tasks, recs } = useData();
   const dueSoon = tasks.filter((t) => !t.done && daysUntil(t.dueDate) >= 0 && daysUntil(t.dueDate) <= 7).length;
-  const badge = { '/': recs.length, '/tasks': dueSoon };
+  const messages = useMessagesCount();
+  const badge = { '/': recs.length, '/tasks': dueSoon, '/messages': messages };
 
   return (
     <aside className="sidebar" onMouseLeave={onLeave}>
@@ -266,6 +271,7 @@ function Shell() {
             <Suspense fallback={<Skeleton />}>
               <Routes>
                 {PAGES.map((p) => <Route key={p.to} path={p.path || p.to} element={p.element} />)}
+                <Route path="/messages/new/:userId" element={<Messages />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>
