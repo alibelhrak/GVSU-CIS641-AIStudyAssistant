@@ -93,3 +93,11 @@ test('expands a Google-style class into local times, also with an Outlook time z
     ['2027-01-12', '17:00', '21:00', 'Work shift'],
   ]);
 });
+
+test('titles lose the course code however it is written', async () => {
+  const { cleanTitleForTest } = await import('../src/services/lms.js');
+  const c = { code: 'MATH 201' };
+  assert.equal(cleanTitleForTest('MATH 201 homework 8 due', c), 'Homework 8');
+  assert.equal(cleanTitleForTest('MATH201.01 - Quiz 2', c), 'Quiz 2');
+  assert.equal(cleanTitleForTest('Midterm Exam [MATH 201 - Calculus I (Winter 2027)]', c), 'Midterm Exam');
+});

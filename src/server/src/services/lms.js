@@ -343,10 +343,16 @@ export function isDeadline(ev, school) {
 }
 
 /** Cleans the title: drops the course part in brackets */
+export const cleanTitleForTest = (...a) => cleanTitle(...a);
 function cleanTitle(summary, course) {
   let t = String(summary).replace(/\s*\[[^\]]*\]\s*/g, ' ').replace(/\s*\((?:[A-Z]{2,5}[\s-]?\d{3}[^)]*)\)\s*/g, ' ');
-  if (course) t = t.replace(new RegExp(`^${course.code.replace(' ', '[\\s-]?')}[^-–:]*[-–:]\\s*`, 'i'), '');
-  t = t.replace(/^(due|deadline)\s*[:-]\s*/i, '').replace(/\s+(is )?due\s*$/i, '').replace(/\s+/g, ' ').trim();
+  if (course) {
+    const code = course.code.replace(' ', '[\\s_.-]?');
+    t = t.replace(new RegExp(`^${code}[^-–:]*[-–:]\\s*`, 'i'), '')       // "CIS 641 01 - Homework 5"
+      .replace(new RegExp(`^${code}(?:\\.\\d+)?\\s+`, 'i'), '')          // "MATH 201 homework 8 due"
+      .replace(new RegExp(`\\s*[-–(]?\\s*${code}\\)?\\s*$`, 'i'), ''); // "Homework 8 - MATH 201"
+  }
+  t = t.replace(/^(due|deadline)\s*[:-]\s*/i, '').replace(/^./, (c) => c.toUpperCase()).replace(/\s+(is )?due\s*$/i, '').replace(/\s+/g, ' ').trim();
   return t.slice(0, 200) || 'Untitled deadline';
 }
 
@@ -392,7 +398,17 @@ export async function syncCalendar(cal, { save = true } = {}) {
         }
         const title = cleanTitle(ev.summary, found);
         const type = typeOf(title);
-        const prev = existing.get(uid);
+        let prev = existing.get(uid);
+        if (!prev) {
+          // The student may have typed this one in by hand: same course, same title (or same kind and date)
+          const norm = (x) => String(x).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+          const twin = await Task.findOne({ user: userId, course: course._id, extUid: { $in: [null, ''] }, $or: [{ title: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }, { type, dueDate: at.date }] }).lean();
+          if (twin && (norm(twin.title) === norm(title) || twin.dueDate === at.date)) {
+            await Task.updateOne({ _id: twin._id }, { $set: { extUid: uid, extSource: cal.service || serviceOf(url), extTitle: title, ...(cal._id ? { extCal: cal._id } : {}) } });
+            prev = { ...twin, extTitle: twin.title === title ? title : twin.title, title: twin.title };
+            existing.set(uid, prev);
+          }
+        }
         if (!prev) {
           await Task.create({
             user: userId, course: course._id, title, type, dueDate: at.date,

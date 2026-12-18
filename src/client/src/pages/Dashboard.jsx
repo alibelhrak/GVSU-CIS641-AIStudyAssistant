@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ConnectCalendars } from '../lib/lms.jsx';
+import { ConnectCalendars, useCalendarEvents } from '../lib/lms.jsx';
 import { Tips } from '../lib/tips.jsx';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
@@ -133,6 +133,7 @@ export default function Dashboard() {
   }
   const upcoming = tasks.filter((t) => { const n = daysUntil(t.dueDate); return !t.done && n >= 0 && n <= 14; });
   const todays = sessions.filter((s) => s.date === todayIso());
+  const events = useCalendarEvents(todayIso(), todayIso());
   return (
     <div className="view">
       <Reminders />
@@ -152,10 +153,19 @@ export default function Dashboard() {
             <div className="panel-head"><h2>Today’s sessions</h2></div>
             <div className="list">
               {todays.length ? todays.map((s) => <SessionRow key={s.id} session={s} />)
-                : <p className="empty">No sessions today. Accept a recommendation or add one in Study Schedule.</p>}
+                : <p className="empty">{events.length ? 'No study sessions yet today. Your calendar for today:' : 'No sessions today. Accept a recommendation or add one in Study Schedule.'}</p>}
+              {/* Today's classes, work and meetings from connected calendars */}
+              {events.map((ev) => (
+                <div className="evt evt-row" key={ev.id} title={[ev.title, ev.location, ev.calendar].filter(Boolean).join(' · ')}>
+                  <span className="t">{ev.start ? `${ev.start}${ev.end ? `–${ev.end}` : ''}` : 'All day'}</span>
+                  <b data-no-translate>{ev.title}</b>
+                  <span data-no-translate>{[ev.location, ev.calendar].filter(Boolean).join(' · ')}</span>
+                </div>
+              ))}
             </div>
           </div>
           <LogTime />
+          <ConnectCalendars compact />
         </div>
       </div>
       <Tips />

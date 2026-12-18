@@ -1391,3 +1391,12 @@ html[data-density="compact"] input[type=date],html[data-density="compact"] input
 .dm-muted{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
 .dm-mute-menu{left:auto;right:0}
 .dm-mute-h{padding:6px 10px 4px;font-size:.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+/* Dashboard: compact calendars card, and today's calendar events */
+.lms.compact{gap:10px}
+.lms.compact .lms-row{gap:10px}
+.lms.compact .lms-text b{font-size:.92rem}
+.lms.compact .cal-row{padding-top:10px;gap:10px}
+.lms.compact .cal-row .lms-actions .btn{padding:4px 9px;font-size:.78rem}
+.lms.compact .cal-sources{grid-template-columns:repeat(2,minmax(0,1fr))}
+.evt-row{grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:baseline}
+.evt-row span:last-child{grid-column:2}
