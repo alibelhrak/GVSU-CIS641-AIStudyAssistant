@@ -5,12 +5,13 @@
  */
 import { Router } from 'express';
 import mongoose from 'mongoose';
-import { Group, GroupMeeting, GroupMessage, GroupTask, Note, User, TASK_TYPES, ChatRead } from '../models/index.js';
+import { Group, GroupMeeting, GroupMessage, GroupTask, Note, User, TASK_TYPES, ChatRead, ChatFile } from '../models/index.js';
 import { listMessages, messageView, toggleReaction } from '../services/chat.js';
 import { notifyGroupInvited, notifyInviteAnswered, notifyMeeting, notifyMeetingCancelled } from '../services/invites.js';
 import { calendarLinks, meetingIcs } from '../services/calendar.js';
 import { zoomApi } from '../services/zoom.js';
 import { zoomEnabled } from '../config.js';
+import { attachFiles, deleteFilesOf } from './chatFiles.js';
 import { h, HttpError } from '../middleware/error.js';
 
 const r = Router();
@@ -147,6 +148,7 @@ export async function deleteGroups(ids) {
   if (!ids.length) return;
   await Promise.all([
     GroupMessage.deleteMany({ group: { $in: ids } }),
+    ChatFile.deleteMany({ kind: 'group', ref: { $in: ids } }),
     GroupTask.deleteMany({ group: { $in: ids } }),
     GroupMeeting.deleteMany({ group: { $in: ids } }),
     (async () => {   // forget the groups on the pages shared with them
@@ -235,8 +237,10 @@ r.post('/:id/messages/:mid/react', h(async (req, res) => {
 r.post('/:id/messages', h(async (req, res) => {
   const group = await memberOf(req);
   const text = typeof req.body?.text === 'string' ? req.body.text.trim().slice(0, 2000) : '';
-  if (!text) throw new HttpError(400, 'Write a message');
-  const m = await GroupMessage.create({ group: group._id, user: req.userId, text });
+  if (!text && !req.body?.files?.length) throw new HttpError(400, 'Write a message');
+  const _id = new mongoose.Types.ObjectId();
+  const files = await attachFiles({ ids: req.body?.files, userId: req.userId, kind: 'group', ref: group._id, messageId: _id });
+  const m = await GroupMessage.create({ _id, group: group._id, user: req.userId, text, ...(files.length ? { files } : {}) });
   await Group.updateOne({ _id: group._id }, { $currentDate: { updatedAt: true } });
   const me = await User.findById(req.userId).select('name avatar').lean();
   await ChatRead.updateOne({ kind: 'group', ref: group._id, user: req.userId }, { $set: { at: new Date() } }, { upsert: true });   // you have seen your own message
@@ -248,6 +252,7 @@ r.delete('/:id/messages/:mid', h(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.mid)) throw new HttpError(404, 'Message not found');
   const del = await GroupMessage.deleteOne({ _id: req.params.mid, group: group._id, ...(isOwner(group, req.userId) ? {} : { user: req.userId }) });
   if (!del.deletedCount) throw new HttpError(404, 'Message not found');
+  await deleteFilesOf([req.params.mid]);
   res.json({ ok: true });
 }));
 

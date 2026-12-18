@@ -9,6 +9,7 @@
 import mongoose from 'mongoose';
 import { ChatRead, User } from '../models/index.js';
 import { HttpError } from '../middleware/error.js';
+import { fileView } from '../routes/chatFiles.js';
 
 export const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🎉', '✅'];
 
@@ -28,7 +29,7 @@ export function messageView(m, people, me) {
     groups.get(r.emoji).push(String(r.user));
   }
   return {
-    id: String(m._id), text: m.text, at: m.createdAt, updatedAt: m.updatedAt || m.createdAt,
+    id: String(m._id), text: m.text || '', files: (m.files || []).map(fileView), at: m.createdAt, updatedAt: m.updatedAt || m.createdAt,
     me: String(m.user) === String(me), user: person(people.get(String(m.user)), m.user),
     reactions: [...groups].map(([emoji, users]) => ({ emoji, count: users.length, mine: users.includes(String(me)), names: users.map((u) => people.get(u)?.name || 'Former member') })),
   };

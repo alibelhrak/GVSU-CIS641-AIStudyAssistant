@@ -26,6 +26,7 @@ import searchRoutes from './routes/search.js';
 import notificationRoutes from './routes/notifications.js';
 import reminderRoutes, { publicReminders } from './routes/reminders.js';
 import noteFileRoutes, { publicNoteFiles } from './routes/noteFiles.js';
+import chatFileRoutes, { publicChatFiles } from './routes/chatFiles.js';
 import peopleRoutes from './routes/people.js';
 import lmsRoutes from './routes/lms.js';
 import messageRoutes from './routes/messages.js';
@@ -40,6 +41,7 @@ export function createApp() {
   app.use('/api/reminders', publicReminders);   // the scheduler and the email unsubscribe link (no login)
   app.use('/api/public', publicRoutes);         // pages shared to the web (no login)
   app.use('/api/zoom', publicZoom);             // Zoom sends students back here after linking, and its webhook (no login)
+  app.use('/api/chat-files', publicChatFiles);  // pictures and files in chats, by their signed link
   app.use('/api/note-files', publicNoteFiles);  // files in notes, by their signed link (no login)
   app.use('/api/reports', reportRoutes);       // reporting harmful content (login optional), and the moderator's link
 
@@ -54,6 +56,7 @@ export function createApp() {
   app.use('/api/chat', chatRoutes);
   app.use('/api/conversations', conversationRoutes);
   app.use('/api/note-files', noteFileRoutes);
+  app.use('/api/chat-files', chatFileRoutes);
   app.use('/api/notes', noteRoutes);
   app.use('/api/folders', folderRoutes);
   app.use('/api/trash', trashRoutes);

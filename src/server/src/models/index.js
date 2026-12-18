@@ -282,7 +282,8 @@ export const Group = model('Group', new Schema({
 export const GroupMessage = model('GroupMessage', new Schema({
   group: ref('Group'),
   user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-  text: { type: String, required: true, trim: true, maxlength: 2000 },
+  text: { type: String, default: '', trim: true, maxlength: 2000 },   // may be empty when files are attached
+  files: { type: [{ _id: false, id: { type: Schema.Types.ObjectId, ref: 'ChatFile' }, name: String, mimeType: String, size: Number, w: Number, h: Number }], default: undefined },   // pictures and files
   reactions: [{ _id: false, user: { type: Schema.Types.ObjectId, ref: 'User', required: true }, emoji: { type: String, required: true } }],
 }, opts).index({ group: 1, createdAt: -1 }).index({ group: 1, updatedAt: -1 }));
 
@@ -355,7 +356,8 @@ export const NoteVersion = model('NoteVersion', new Schema({
 export const NoteMessage = model('NoteMessage', new Schema({
   note: ref('Note'),
   user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-  text: { type: String, required: true, trim: true, maxlength: 2000 },
+  text: { type: String, default: '', trim: true, maxlength: 2000 },   // may be empty when files are attached
+  files: { type: [{ _id: false, id: { type: Schema.Types.ObjectId, ref: 'ChatFile' }, name: String, mimeType: String, size: Number, w: Number, h: Number }], default: undefined },   // pictures and files
   reactions: [{ _id: false, user: { type: Schema.Types.ObjectId, ref: 'User', required: true }, emoji: { type: String, required: true } }],
 }, { timestamps: true }).index({ note: 1, createdAt: -1 }).index({ note: 1, updatedAt: -1 }));
 
@@ -438,7 +440,8 @@ export const DmThread = model('DmThread', new Schema({
 export const DirectMessage = model('DirectMessage', new Schema({
   thread: ref('DmThread'),
   user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-  text: { type: String, required: true, trim: true, maxlength: 2000 },
+  text: { type: String, default: '', trim: true, maxlength: 2000 },   // may be empty when files are attached
+  files: { type: [{ _id: false, id: { type: Schema.Types.ObjectId, ref: 'ChatFile' }, name: String, mimeType: String, size: Number, w: Number, h: Number }], default: undefined },   // pictures and files
   reactions: [{ _id: false, user: { type: Schema.Types.ObjectId, ref: 'User', required: true }, emoji: { type: String, required: true } }],
 }, opts).index({ thread: 1, createdAt: -1 }).index({ thread: 1, updatedAt: -1 }));
 
@@ -472,3 +475,21 @@ export const CalendarEvent = model('CalendarEvent', new Schema({
   end: { type: String, default: '' },
   location: { type: String, default: '', maxlength: 200 },
 }, opts).index({ user: 1, date: 1 }));
+
+/**
+ * A picture or file sent in a chat (study group, shared page, private message). Kept in the database
+ * because Render's disk is wiped on every restart. `message` is set once the message is sent;
+ * files never sent are removed after a day.
+ */
+export const ChatFile = model('ChatFile', new Schema({
+  user: ref('User'),
+  kind: { type: String, enum: ['group', 'note', 'dm'], required: true },
+  ref: { type: Schema.Types.ObjectId, required: true },
+  message: { type: Schema.Types.ObjectId, default: null },
+  name: { type: String, required: true, maxlength: 255 },
+  mimeType: { type: String, default: 'application/octet-stream', maxlength: 150 },
+  size: { type: Number, required: true },
+  w: Number,
+  h: Number,
+  data: { type: Buffer, required: true },
+}, opts).index({ message: 1 }).index({ kind: 1, ref: 1 }));

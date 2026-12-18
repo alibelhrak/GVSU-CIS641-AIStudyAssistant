@@ -6,15 +6,14 @@ import { t } from '../lib/i18n.jsx';
 import { daysUntil, relDay } from '../lib/dates.js';
 import { Icon } from '../icons.jsx';
 import { Face } from './NoteShare.jsx';
-import { useChatFeed, Reactions, ReactButton, SeenLine } from './chatKit.jsx';
+import { ChatThread, useChatFeed } from './chatKit.jsx';
+import { ChatComposer } from '../lib/chatFiles.jsx';
 import { ReportDialog } from './Report.jsx';
 import GroupMeetings from './GroupMeetings.jsx';
 
 const COLORS = ['#2383e2', '#e8590c', '#2f9e44', '#9c36b5', '#d6336c', '#0c8599'];
 const TYPES = ['Assignment', 'Exam', 'Quiz', 'Project', 'Reading'];
 const todayIso = () => new Date().toLocaleDateString('en-CA');
-const timeOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-const dayOf = (iso) => new Date(iso).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
 
 /** Study groups: the list, or one group (chat, deadlines, pages, members) */
 export default function Groups() {
@@ -232,8 +231,6 @@ function GroupView({ id }) {
 
 /** The group chat: new messages appear every few seconds */
 function GroupChat({ id }) {
-  const [text, setText] = useState('');
-  const [sending, setSending] = useState(false);
   const [reporting, setReporting] = useState(null);
   const box = useRef(null);
   const stick = useRef(true);
@@ -242,53 +239,26 @@ function GroupChat({ id }) {
   const feed = useChatFeed(`/groups/${id}/messages`, { onNew: () => setTimeout(scroll, 0) });
   const { msgs, reads } = feed;
 
-  const send = async (e) => {
-    e?.preventDefault();
-    const body = text.trim();
-    if (!body || sending) return;
-    setSending(true);
+  const { notify } = useData();
+  const send = async (text, files) => {
     try {
-      const m = await api.post(`/groups/${id}/messages`, { text: body });
-      feed.add(m); setText(''); stick.current = true; setTimeout(scroll, 0);
-    } catch { /* stays in the box to try again */ } finally { setSending(false); }
+      const m = await api.post(`/groups/${id}/messages`, { text, files });
+      feed.add(m); stick.current = true; setTimeout(scroll, 0);
+      return true;
+    } catch (err) { notify(err.message); return false; }   // stays in the box to try again
   };
   const removeMsg = async (mid) => { try { await api.del(`/groups/${id}/messages/${mid}`); feed.remove(mid); } catch { /* ignore */ } };
 
-  let lastDay = '';
   return (
     <section className="panel group-chat">
       <h3 className="card-title"><Icon name="chat" size={17} /> Group chat</h3>
       <div className="gchat-list" ref={box} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
         {msgs === null ? <div className="chat-loading"><span className="thinking"><i /><i /><i /></span></div>
           : msgs.length === 0 ? <p className="history-empty">No messages yet. Say hi to your group 👋</p>
-            : msgs.map((m, i) => {
-              const day = dayOf(m.at); const showDay = day !== lastDay; lastDay = day;
-              const grouped = i > 0 && msgs[i - 1].user.id === m.user.id && !showDay && new Date(m.at) - new Date(msgs[i - 1].at) < 5 * 60000;
-              return (
-                <div key={m.id}>
-                  {showDay && <p className="gchat-day">{day}</p>}
-                  <div className={`gchat-msg ${m.me ? 'me' : ''} ${grouped ? 'grouped' : ''}`}>
-                    {!m.me && !grouped && <Face person={m.user} size={28} />}
-                    <div className="gchat-bubble-wrap">
-                      {!m.me && !grouped && <span className="gchat-name" data-no-translate>{m.user.name}</span>}
-                      <div className="gchat-bubble" data-no-translate>{m.text}</div>
-                      <Reactions m={m} onReact={feed.react} />
-                      <span className="gchat-time">{timeOf(m.at)}<ReactButton m={m} onReact={feed.react} />{m.me
-                        ? <button type="button" onClick={() => removeMsg(m.id)} aria-label="Delete message" title="Delete"><Icon name="trash" size={11} /></button>
-                        : <button type="button" onClick={() => setReporting(m)} aria-label="Report this message" title="Report"><Icon name="flag" size={11} /></button>}</span>
-                      <SeenLine msgs={msgs} reads={reads} m={m} />
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+            : <ChatThread msgs={msgs} reads={reads} onReact={feed.react} canDelete={(m) => m.me} onDelete={(m) => removeMsg(m.id)} onReport={setReporting} />}
       </div>
-      {reporting && <ReportDialog kind="message" id={reporting.id} name={`${reporting.user.name}: ${reporting.text.slice(0, 80)}`} onClose={() => setReporting(null)} />}
-      <form className="gchat-compose" onSubmit={send}>
-        <textarea rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder="Message your group…" maxLength={2000} aria-label="Message"
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
-        <button className="btn primary" type="submit" disabled={!text.trim() || sending} aria-label="Send"><Icon name="send" size={16} /></button>
-      </form>
+      {reporting && <ReportDialog kind="message" id={reporting.id} name={`${reporting.user.name}: ${(reporting.text || reporting.files?.[0]?.name || '').slice(0, 80)}`} onClose={() => setReporting(null)} />}
+      <ChatComposer kind="group" chatRef={id} onSend={send} onError={notify} placeholder={t('Message your group…')} />
     </section>
   );
 }

@@ -10,11 +10,11 @@ import { useData } from '../lib/store.jsx';
 import { t } from '../lib/i18n.jsx';
 import { Icon } from '../icons.jsx';
 import { Face } from './NoteShare.jsx';
-import { ReactButton, Reactions, SeenLine, useChatFeed } from './chatKit.jsx';
+import { ChatThread, useChatFeed } from './chatKit.jsx';
+import { ChatComposer } from '../lib/chatFiles.jsx';
 import { ReportDialog } from './Report.jsx';
 
 const timeOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-const dayOf = (iso) => new Date(iso).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
 const FAR = 9000;   // a year after this means "until I turn it back on"
 const mutedText = (until) => {
   if (!until) return '';
@@ -130,25 +130,6 @@ function Header({ person, sub, children }) {
   );
 }
 
-function Composer({ onSend, disabled, placeholder }) {
-  const [text, setText] = useState('');
-  const [sending, setSending] = useState(false);
-  const send = async (e) => {
-    e?.preventDefault();
-    const body = text.trim();
-    if (!body || sending) return;
-    setSending(true);
-    try { if (await onSend(body)) setText(''); } finally { setSending(false); }
-  };
-  return (
-    <form className="gchat-compose dm-compose" onSubmit={send}>
-      <textarea rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder || t('Message…')} maxLength={2000} aria-label={t('Message')} disabled={disabled}
-        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} autoFocus />
-      <button className="btn primary" type="submit" disabled={disabled || !text.trim() || sending} aria-label={t('Send')}><Icon name="send" size={16} /></button>
-    </form>
-  );
-}
-
 /** A first message to someone, from their profile */
 function NewConversation({ userId, onChanged }) {
   const navigate = useNavigate();
@@ -160,9 +141,9 @@ function NewConversation({ userId, onChanged }) {
   }, [userId, navigate]);
   if (error) return <div className="dm-blank"><p className="error-box">{error}</p></div>;
   if (!info) return <div className="dm-blank"><div className="skeleton" style={{ height: 120, width: '60%' }} /></div>;
-  const send = async (text) => {
+  const send = async (text, files) => {
     try {
-      const r = await api.post(`/messages/with/${userId}`, { text });
+      const r = await api.post(`/messages/with/${userId}`, { text, files });
       await onChanged();
       navigate(`/messages/${r.thread}`, { replace: true });
       return true;
@@ -178,7 +159,7 @@ function NewConversation({ userId, onChanged }) {
           <p className="muted">{info.contact ? t('Say hi 👋') : t('You aren’t contacts yet, so this will be a message request: they get an email and see it in their Requests. You can send up to 3 messages until they answer.')}</p>
         </div>
       </div>
-      <Composer onSend={send} placeholder={t('Write your first message…')} />
+      <ChatComposer kind="dm" chatRef={userId} onSend={send} onError={notify} autoFocus className="dm-compose" placeholder={t('Write your first message…')} />
     </>
   );
 }
@@ -201,9 +182,9 @@ function Conversation({ id, onChanged }) {
   if (error) return <div className="dm-blank"><p className="error-box">{error}</p></div>;
   if (!info) return <div className="dm-blank"><div className="skeleton" style={{ height: 120, width: '60%' }} /></div>;
 
-  const send = async (text) => {
+  const send = async (text, files) => {
     try {
-      const m = await api.post(`/messages/${id}/messages`, { text });
+      const m = await api.post(`/messages/${id}/messages`, { text, files });
       feed.add(m); stick.current = true; setTimeout(scroll, 0);
       refresh(); onChanged();
       return true;
@@ -216,7 +197,6 @@ function Conversation({ id, onChanged }) {
   };
   const removeMsg = async (mid) => { try { await api.del(`/messages/${id}/messages/${mid}`); feed.remove(mid); onChanged(); } catch (err) { notify(err.message); } };
 
-  let lastDay = '';
   return (
     <>
       <Header person={info.person} sub={info.contact ? t('Contact') : info.status === 'request' ? (info.incoming ? t('Message request') : t('Request sent')) : ''}>
@@ -224,28 +204,9 @@ function Conversation({ id, onChanged }) {
       </Header>
       <div className="dm-scroll gchat-list" ref={box} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
         {msgs === null ? <div className="chat-loading"><span className="thinking"><i /><i /><i /></span></div>
-          : msgs.map((m, i) => {
-            const day = dayOf(m.at); const showDay = day !== lastDay; lastDay = day;
-            const grouped = i > 0 && msgs[i - 1].user.id === m.user.id && !showDay && new Date(m.at) - new Date(msgs[i - 1].at) < 5 * 60000;
-            return (
-              <div key={m.id}>
-                {showDay && <p className="gchat-day">{day}</p>}
-                <div className={`gchat-msg ${m.me ? 'me' : ''} ${grouped ? 'grouped' : ''}`}>
-                  {!m.me && !grouped && <Face person={m.user} size={28} />}
-                  <div className="gchat-bubble-wrap">
-                    <div className="gchat-bubble" data-no-translate>{m.text}</div>
-                    <Reactions m={m} onReact={feed.react} />
-                    <span className="gchat-time">{timeOf(m.at)}<ReactButton m={m} onReact={feed.react} />{m.me
-                      ? <button type="button" onClick={() => removeMsg(m.id)} aria-label={t('Delete message')} title={t('Delete')}><Icon name="trash" size={11} /></button>
-                      : <button type="button" onClick={() => setReporting(m)} aria-label={t('Report this message')} title={t('Report')}><Icon name="flag" size={11} /></button>}</span>
-                    {!(info.status === 'request' && !info.incoming) && <SeenLine msgs={msgs} reads={reads} m={m} />}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+          : <ChatThread msgs={msgs} reads={reads} onReact={feed.react} showNames={false} canDelete={(m) => m.me} onDelete={(m) => removeMsg(m.id)} onReport={setReporting} showSeen={!(info.status === 'request' && !info.incoming)} />}
       </div>
-      {reporting && <ReportDialog kind="dm" id={reporting.id} name={`${reporting.user.name}: ${reporting.text.slice(0, 80)}`} onClose={() => setReporting(null)} />}
+      {reporting && <ReportDialog kind="dm" id={reporting.id} name={`${reporting.user.name}: ${(reporting.text || reporting.files?.[0]?.name || '').slice(0, 80)}`} onClose={() => setReporting(null)} />}
       {info.incoming && info.status === 'request' ? (
         <div className="dm-request">
           <p><b data-no-translate>{info.person.name}</b> {t('wants to message you. They won’t know you’ve read this until you reply or accept.')}</p>
@@ -254,14 +215,14 @@ function Conversation({ id, onChanged }) {
             <button type="button" className="btn" onClick={decline}>{t('Delete')}</button>
             <Link className="btn ghost" to={`/people/${info.person.id}`}>{t('View profile')}</Link>
           </span>
-          <Composer onSend={send} placeholder={t('Reply (this accepts the request)…')} />
+          <ChatComposer kind="dm" chatRef={id} onSend={send} onError={notify} autoFocus className="dm-compose" placeholder={t('Reply (this accepts the request)…')} />
         </div>
       ) : (
         <>
           {info.status === 'request' && <p className="note dm-pending">{info.pendingLeft > 0
             ? t('Message request sent. You can send {n} more until they answer.', { n: info.pendingLeft })
             : t('Message request sent. Wait for them to answer before sending more.')}</p>}
-          <Composer onSend={send} disabled={!info.canSend || (info.status === 'request' && info.pendingLeft === 0)} />
+          <ChatComposer kind="dm" chatRef={id} onSend={send} onError={notify} autoFocus className="dm-compose" disabled={!info.canSend || (info.status === 'request' && info.pendingLeft === 0)} />
         </>
       )}
     </>

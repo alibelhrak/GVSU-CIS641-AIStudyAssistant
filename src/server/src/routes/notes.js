@@ -19,6 +19,7 @@ import { snapshotBefore } from '../services/versions.js';
 import { afterSave } from '../services/mentions.js';
 import { noteAccess, canEdit, groupIdsOf, isShared } from '../services/access.js';
 import { claimSeed, seedDone, closeRoom } from '../services/collab.js';
+import { attachFiles, deleteFilesOf } from './chatFiles.js';
 import { h, HttpError } from '../middleware/error.js';
 import { config, chatEnabled } from '../config.js';
 import { thinkFilter } from './chat.js';
@@ -656,8 +657,10 @@ r.post('/:id/messages/:mid/react', h(async (req, res) => {
 r.post('/:id/messages', h(async (req, res) => {
   const { note } = await chatAccess(req);
   const text = typeof req.body?.text === 'string' ? req.body.text.trim().slice(0, 2000) : '';
-  if (!text) throw new HttpError(400, 'Write a message');
-  const m = await NoteMessage.create({ note: note._id, user: req.userId, text });
+  if (!text && !req.body?.files?.length) throw new HttpError(400, 'Write a message');
+  const _id = new mongoose.Types.ObjectId();
+  const files = await attachFiles({ ids: req.body?.files, userId: req.userId, kind: 'note', ref: note._id, messageId: _id });
+  const m = await NoteMessage.create({ _id, note: note._id, user: req.userId, text, ...(files.length ? { files } : {}) });
   const me = await User.findById(req.userId).select('name avatar').lean();
   await ChatRead.updateOne({ kind: 'note', ref: note._id, user: req.userId }, { $set: { at: new Date() } }, { upsert: true });
   res.status(201).json(chatMsg(m, me, req.userId));
@@ -669,6 +672,7 @@ r.delete('/:id/messages/:mid', h(async (req, res) => {
   if (!m) throw new HttpError(404, 'Message not found');
   if (String(m.user) !== String(req.userId) && role !== 'owner') throw new HttpError(403, 'You can only delete your own messages');
   await m.deleteOne();
+  await deleteFilesOf([m._id]);
   res.json({ ok: true });
 }));
 

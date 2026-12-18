@@ -20,8 +20,9 @@
  */
 import { Router } from 'express';
 import mongoose from 'mongoose';
-import { ChatRead, DirectMessage, DmThread, User } from '../models/index.js';
+import { ChatRead, DirectMessage, DmThread, User, ChatFile } from '../models/index.js';
 import { listMessages, messageView, toggleReaction } from '../services/chat.js';
+import { attachFiles, deleteFilesOf, filesLabel } from './chatFiles.js';
 import { notifyDirectMessage } from '../services/invites.js';
 import { reachable } from './people.js';
 import { h, HttpError } from '../middleware/error.js';
@@ -101,7 +102,7 @@ r.get('/with/:userId', h(async (req, res) => {
   res.json({ thread: t ? str(t._id) : null, person: { id: str(req.params.userId), name: u?.name || '', avatar: u?.avatar || '' }, contact: Boolean(ok?.contact) });
 }));
 
-async function post(req, t, text, { fresh = false } = {}) {
+async function post(req, t, text, { fresh = false, fileIds = [], refs = [t._id] } = {}) {
   const me = req.userId;
   const to = other(t, me);
   // Blocked since? (either way)
@@ -122,28 +123,32 @@ async function post(req, t, text, { fresh = false } = {}) {
     }
   }
   rateLimit(me);
-  const m = await DirectMessage.create({ thread: t._id, user: me, text });
+  const _id = new mongoose.Types.ObjectId();
+  const files = await attachFiles({ ids: fileIds, userId: me, kind: 'dm', ref: refs, messageId: _id });
+  if (files.length) await ChatFile.updateMany({ message: _id }, { $set: { ref: t._id } });   // a first message's files were added before the chat existed
+  const m = await DirectMessage.create({ _id, thread: t._id, user: me, text, ...(files.length ? { files } : {}) });
   const emailNow = t.status === 'request' && (!t.emailedAt || Date.now() - new Date(t.emailedAt) > DAY);
-  t.lastAt = new Date(); t.lastText = text.slice(0, 140); t.lastFrom = me;
+  const shown = text || filesLabel(files);
+  t.lastAt = new Date(); t.lastText = shown.slice(0, 140); t.lastFrom = me;
   if (emailNow) t.emailedAt = new Date();
   await t.save();
   await ChatRead.updateOne({ kind: 'dm', ref: t._id, user: me }, { $set: { at: new Date() } }, { upsert: true });
   // A request emails once a day; open chats and later request messages get a push notification
   // …unless they muted this chat (a request is never muted: they haven't accepted it yet)
-  if (!mutedUntil(t, to)) notifyDirectMessage({ toId: to, fromId: me, threadId: t._id, text, request: emailNow });
+  if (!mutedUntil(t, to)) notifyDirectMessage({ toId: to, fromId: me, threadId: t._id, text: shown, request: emailNow });
   return { thread: str(t._id), status: t.status, fresh, message: messageView(m.toObject(), new Map([[str(me), mine]]), me) };
 }
 
 const textOf = (b) => {
   const text = typeof b?.text === 'string' ? b.text.trim().slice(0, 2000) : '';
-  if (!text) throw new HttpError(400, 'Write a message');
+  if (!text && !b?.files?.length) throw new HttpError(400, 'Write a message');
   return text;
 };
 
 r.post('/with/:userId', h(async (req, res) => {
   const text = textOf(req.body);
   let t = await DmThread.findOne({ key: keyOf(req.userId, req.params.userId) });
-  if (t) return res.status(201).json(await post(req, t, text));
+  if (t) return res.status(201).json(await post(req, t, text, { fileIds: req.body?.files, refs: [t._id, req.params.userId] }));
   const ok = await reachable(req.userId, req.params.userId);
   if (!ok) throw new HttpError(404, 'You can’t message this person');
   try {
@@ -155,7 +160,7 @@ r.post('/with/:userId', h(async (req, res) => {
     if (err.code !== 11000) throw err;
     t = await DmThread.findOne({ key: keyOf(req.userId, req.params.userId) });   // both started at once
   }
-  res.status(201).json(await post(req, t, text, { fresh: true }));
+  res.status(201).json(await post(req, t, text, { fresh: true, fileIds: req.body?.files, refs: [t._id, req.params.userId] }));
 }));
 
 // ---------- One conversation ----------
@@ -177,7 +182,7 @@ r.get('/:id/messages', h(async (req, res) => {
 
 r.post('/:id/messages', h(async (req, res) => {
   const t = await myThread(req);
-  res.status(201).json((await post(req, t, textOf(req.body))).message);
+  res.status(201).json((await post(req, t, textOf(req.body), { fileIds: req.body?.files })).message);
 }));
 
 r.post('/:id/messages/:mid/react', h(async (req, res) => {
@@ -190,8 +195,9 @@ r.delete('/:id/messages/:mid', h(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.mid)) throw new HttpError(404, 'Message not found');
   const del = await DirectMessage.deleteOne({ _id: req.params.mid, thread: t._id, user: req.userId });
   if (!del.deletedCount) throw new HttpError(404, 'Message not found');
+  await deleteFilesOf([req.params.mid]);
   const last = await DirectMessage.findOne({ thread: t._id }).sort({ createdAt: -1 }).lean();
-  await DmThread.updateOne({ _id: t._id }, { $set: { lastText: last?.text.slice(0, 140) || '', lastFrom: last?.user || null, ...(last ? { lastAt: last.createdAt } : {}) } });
+  await DmThread.updateOne({ _id: t._id }, { $set: { lastText: (last?.text || filesLabel(last?.files) || '').slice(0, 140), lastFrom: last?.user || null, ...(last ? { lastAt: last.createdAt } : {}) } });
   res.json({ ok: true });
 }));
 
@@ -226,6 +232,7 @@ r.delete('/:id', h(async (req, res) => {
   const t = await myThread(req);
   if (!isIncomingRequest(t, req.userId)) throw new HttpError(400, 'Only message requests can be deleted');
   await DirectMessage.deleteMany({ thread: t._id });
+  await ChatFile.deleteMany({ kind: 'dm', ref: t._id });
   await ChatRead.deleteMany({ kind: 'dm', ref: t._id });
   await DmThread.deleteOne({ _id: t._id });
   res.json({ ok: true });

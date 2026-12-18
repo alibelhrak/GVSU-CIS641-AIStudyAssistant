@@ -7,6 +7,7 @@ import { api } from '../lib/api.js';
 import { t } from '../lib/i18n.jsx';
 import { Icon } from '../icons.jsx';
 import { Face } from './NoteShare.jsx';
+import { MessageContent } from '../lib/chatFiles.jsx';
 
 export const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🎉', '✅'];
 
@@ -123,4 +124,52 @@ export function SeenLine({ msgs, reads, m }) {
       <span data-no-translate>{label}</span>
     </span>
   );
+}
+
+const lang = () => document.documentElement.lang || undefined;
+const timeOf = (at) => new Date(at).toLocaleTimeString(lang(), { hour: 'numeric', minute: '2-digit' });
+const dayKey = (at) => new Date(at).toDateString();
+function dayLabel(at) {
+  const d = new Date(at); const today = new Date(); const y = new Date(); y.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return t('Today');
+  if (d.toDateString() === y.toDateString()) return t('Yesterday');
+  return d.toLocaleDateString(lang(), { weekday: 'long', month: 'short', day: 'numeric', ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) });
+}
+/** Two messages close together from the same person read as one run (one avatar, one time) */
+const sameRun = (a, b) => a && b && a.user.id === b.user.id && dayKey(a.at) === dayKey(b.at) && Math.abs(new Date(b.at) - new Date(a.at)) < 5 * 60000;
+
+/**
+ * The messages of a chat (study group, shared page, private message), with day separators,
+ * runs of messages from the same person, a hover bar (react, delete or report), reactions and "Seen".
+ */
+export function ChatThread({ msgs, reads, onReact, showNames = true, canDelete, onDelete, onReport, showSeen = true }) {
+  return msgs.map((m, i) => {
+    const prev = msgs[i - 1]; const next = msgs[i + 1];
+    const newDay = !prev || dayKey(prev.at) !== dayKey(m.at);
+    const first = newDay || !sameRun(prev, m);
+    const last = !next || dayKey(next.at) !== dayKey(m.at) || !sameRun(m, next);
+    const media = m.files?.length && !m.text;
+    return (
+      <div key={m.id} className="cm-wrap">
+        {newDay && <p className="cm-day"><span>{dayLabel(m.at)}</span></p>}
+        <div className={`cm ${m.me ? 'me' : 'them'} ${first ? 'first' : ''} ${last ? 'last' : ''} ${media ? 'media' : ''}`}>
+          {!m.me && <span className="cm-face">{last && <Face person={m.user} size={28} />}</span>}
+          <div className="cm-body">
+            {!m.me && first && showNames && <span className="cm-name" data-no-translate>{m.user.name}</span>}
+            <div className="cm-line">
+              <div className="cm-content" title={timeOf(m.at)} tabIndex={-1}><MessageContent m={m} /></div>
+              <span className="cm-tools">
+                <ReactButton m={m} onReact={onReact} />
+                {canDelete(m) && <button type="button" onClick={() => onDelete(m)} aria-label={t('Delete message')} title={t('Delete')}><Icon name="trash" size={13} /></button>}
+                {!m.me && onReport && <button type="button" onClick={() => onReport(m)} aria-label={t('Report this message')} title={t('Report')}><Icon name="flag" size={13} /></button>}
+              </span>
+            </div>
+            <Reactions m={m} onReact={onReact} />
+            {last && <span className="cm-time">{timeOf(m.at)}</span>}
+            {showSeen && <SeenLine msgs={msgs} reads={reads} m={m} />}
+          </div>
+        </div>
+      </div>
+    );
+  });
 }

@@ -2,15 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import { t } from '../lib/i18n.jsx';
 import { Icon } from '../icons.jsx';
-import { Face } from './NoteShare.jsx';
 import { ReportDialog } from './Report.jsx';
-import { useChatFeed, Reactions, ReactButton, SeenLine } from './chatKit.jsx';
+import { ChatThread, useChatFeed } from './chatKit.jsx';
+import { ChatComposer } from '../lib/chatFiles.jsx';
 
 const seenKey = (id) => `sa-pchat-seen-${id}`;
 const readSeen = (id) => { try { return localStorage.getItem(seenKey(id)) || ''; } catch { return ''; } };
 const markSeen = (id, at) => { try { if (at) localStorage.setItem(seenKey(id), at); } catch { /* private mode */ } };
-const timeOf = (at) => new Date(at).toLocaleTimeString(document.documentElement.lang || 'en', { hour: 'numeric', minute: '2-digit' });
-const dayOf = (at) => new Date(at).toLocaleDateString(document.documentElement.lang || 'en', { weekday: 'short', month: 'short', day: 'numeric' });
 
 /** How many messages arrived since this student last opened the page's chat (checked every 20 s while it is closed) */
 export function usePageChatUnread(noteId, enabled, open) {
@@ -33,8 +31,6 @@ export function usePageChatUnread(noteId, enabled, open) {
 
 /** The chat on a shared page: everyone who can open the page talks here, next to it */
 export default function PageChat({ note, notify, onClose }) {
-  const [text, setText] = useState('');
-  const [sending, setSending] = useState(false);
   const [reporting, setReporting] = useState(null);
   const box = useRef(null);
   const stick = useRef(true);
@@ -52,16 +48,13 @@ export default function PageChat({ note, notify, onClose }) {
     return () => document.removeEventListener('keydown', esc);
   }, [reporting, onClose]);
 
-  const send = async (e) => {
-    e?.preventDefault();
-    const body = text.trim();
-    if (!body || sending) return;
-    setSending(true);
+  const send = async (text, files) => {
     try {
-      const m = await api.post(`/notes/${note.id}/messages`, { text: body });
-      feed.add(m); setText('');
+      const m = await api.post(`/notes/${note.id}/messages`, { text, files });
+      feed.add(m);
       stick.current = true; requestAnimationFrame(scroll);
-    } catch (err) { notify(err.message); } finally { setSending(false); input.current?.focus(); }
+      return true;
+    } catch (err) { notify(err.message); return false; }
   };
   const remove = async (m) => {
     try { await api.del(`/notes/${note.id}/messages/${m.id}`); feed.remove(m.id); } catch (err) { notify(err.message); }
@@ -85,36 +78,10 @@ export default function PageChat({ note, notify, onClose }) {
               <b>Talk about this page</b>
               <p className="muted">Everyone who can open <span data-no-translate>{note.icon} {note.title || t('Untitled')}</span> sees this chat. Ask a question, split the work, or say what you changed.</p>
             </div>
-          ) : msgs.map((m, i) => {
-            const prev = msgs[i - 1];
-            const showDay = !prev || dayOf(prev.at) !== dayOf(m.at);
-            const grouped = prev && !showDay && prev.user.id === m.user.id && new Date(m.at) - new Date(prev.at) < 5 * 60_000;
-            return (
-              <div key={m.id}>
-                {showDay && <p className="gchat-day">{dayOf(m.at)}</p>}
-                <div className={`gchat-msg ${m.me ? 'me' : ''} ${grouped ? 'grouped' : ''}`}>
-                  {!m.me && !grouped && <Face person={m.user} size={28} />}
-                  <div className="gchat-bubble-wrap">
-                    {!m.me && !grouped && <span className="gchat-name" data-no-translate>{m.user.name}</span>}
-                    <div className="gchat-bubble" data-no-translate>{m.text}</div>
-                    <Reactions m={m} onReact={feed.react} />
-                    <span className="gchat-time">{timeOf(m.at)}<ReactButton m={m} onReact={feed.react} />
-                      {m.me || owner ? <button type="button" onClick={() => remove(m)} aria-label="Delete message" title="Delete"><Icon name="trash" size={11} /></button> : null}
-                      {!m.me && <button type="button" onClick={() => setReporting(m)} aria-label="Report this message" title="Report"><Icon name="flag" size={11} /></button>}
-                    </span>
-                    <SeenLine msgs={msgs} reads={reads} m={m} />
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+          ) : <ChatThread msgs={msgs} reads={reads} onReact={feed.react} canDelete={(m) => m.me || owner} onDelete={remove} onReport={setReporting} />}
       </div>
-      <form className="gchat-compose pchat-compose" onSubmit={send}>
-        <textarea ref={input} rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder="Message everyone on this page…" maxLength={2000} aria-label="Message"
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
-        <button className="btn primary" type="submit" disabled={!text.trim() || sending} aria-label="Send"><Icon name="send" size={16} /></button>
-      </form>
-      {reporting && <ReportDialog kind="note_message" id={reporting.id} name={`${reporting.user.name}: ${reporting.text.slice(0, 80)}`} onClose={() => setReporting(null)} />}
+      <ChatComposer kind="note" chatRef={note.id} onSend={send} onError={notify} inputRef={input} className="pchat-compose" placeholder={t('Message everyone on this page…')} />
+      {reporting && <ReportDialog kind="note_message" id={reporting.id} name={`${reporting.user.name}: ${(reporting.text || reporting.files?.[0]?.name || '').slice(0, 80)}`} onClose={() => setReporting(null)} />}
     </aside>
   );
 }
