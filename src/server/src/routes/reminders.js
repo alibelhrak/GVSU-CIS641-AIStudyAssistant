@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { syncDue } from '../services/lms.js';
 import { cleanUnsentFiles } from './chatFiles.js';
+import { purgeOldErrors } from '../services/alerts.js';
 import mongoose from 'mongoose';
 import { config, mailEnabled, pushEnabled } from '../config.js';
 import { User, PushSub } from '../models/index.js';
@@ -26,6 +27,7 @@ publicReminders.post('/run', h(async (req, res) => {
   // Also re-read the Blackboard calendars that haven't been read for 3 hours
   const lms = await syncDue().catch((err) => ({ lmsError: err.message }));
   await cleanUnsentFiles().catch(() => {});   // pictures picked in a chat but never sent
+  await purgeOldErrors().catch(() => {});     // error alerts older than 30 days
   res.json({ ok: true, ...reminders, ...lms });
 }));
 

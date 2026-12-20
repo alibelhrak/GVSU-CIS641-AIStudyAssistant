@@ -3,8 +3,10 @@ import mongoose from 'mongoose';
 import { config, llmEnabled } from './config.js';
 import { createApp } from './app.js';
 import { attachCollab } from './services/collab.js';
+import { watchProcess } from './services/alerts.js';
 
 async function main() {
+  watchProcess();   // crashes outside a request are emailed too
   fs.mkdirSync(config.uploadDir, { recursive: true });
   await mongoose.connect(config.mongoUri);
   console.log('MongoDB connected');

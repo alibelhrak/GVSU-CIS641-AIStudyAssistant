@@ -35,6 +35,7 @@ import { useResizable } from '../lib/resize.jsx';
 import { useLive, colorFor } from '../lib/live.js';
 import { useAuth } from '../lib/auth.jsx';
 import { saveDraft, readDraft, dropDraft } from '../lib/drafts.js';
+import { reportError } from '../lib/errorReport.js';
 import { ShareDialog, Presence } from './NoteShare.jsx';
 import { ReportDialog } from './Report.jsx';
 import { Icon } from '../icons.jsx';
@@ -241,7 +242,7 @@ function SlashMenu({ items, selectedIndex, onItemClick, loadingState, mention = 
 const MentionMenu = (props) => <SlashMenu {...props} mention />;
 
 /** The "⋯" menu of a page: duplicate, move, export, history */
-function PageMenu({ owner, locked, onLock, onDuplicate, onMove, onHistory, onExport, onCsv }) {
+function PageMenu({ owner, locked, onLock, onDuplicate, onMove, onHistory, onExport, onCsv, onCards }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef(null);
   useEffect(() => {
@@ -260,6 +261,7 @@ function PageMenu({ owner, locked, onLock, onDuplicate, onMove, onHistory, onExp
           {owner && item('folder', 'Move to…', onMove)}
           {onHistory && item('history', 'Page history', onHistory)}
           {owner && onLock && item('lock', locked ? 'Unlock page' : 'Lock page', onLock)}
+          {onCards && item('cards', 'Make flashcards', onCards)}
           <p className="code-menu-title">Export</p>
           {onExport && item('file', 'PDF', () => onExport('pdf'))}
           {onExport && item('file', 'Word (.docx)', () => onExport('docx'))}
@@ -1198,6 +1200,9 @@ export default function Notes() {
       else saveDraft(meId, noteId, body);
       if (err.status === 423) setCurrent((c) => (c && c.id === noteId ? { ...c, locked: true } : c));   // the owner locked it meanwhile
       const retry = !err.status || err.status >= 500 || err.status === 408 || err.status === 429;
+      if (err.status && err.status !== 423 && (!retry || failed.current.tries >= 2)) {   // the owner hears about saves that keep failing
+        reportError('save', err.message, { status: err.status, where: `PATCH /notes/:id (${Object.keys(body).join(', ')}; ${Math.round(JSON.stringify(body).length / 1024)} KB)` });
+      }
       const reason = !err.status ? 'No connection. Your changes are kept on this computer and will save when you are back online.' : err.message;
       setSaveError(reason);
       setStatus('error');
@@ -1835,7 +1840,7 @@ export default function Notes() {
                   <img src="/logo.png" alt="" width={16} height={16} /> Ask AI
                 </button>
               )}
-              <PageMenu owner={owner} locked={Boolean(current.locked)} onLock={toggleLock} onDuplicate={duplicate} onMove={() => setMoveOpen2(true)} onHistory={viewer || isDb ? null : () => setHistoryOpen(true)}
+              <PageMenu onCards={current.db ? undefined : () => { flush(); navigate(`/flashcards?make=${current.id}`); }} owner={owner} locked={Boolean(current.locked)} onLock={toggleLock} onDuplicate={duplicate} onMove={() => setMoveOpen2(true)} onHistory={viewer || isDb ? null : () => setHistoryOpen(true)}
                 onExport={isDb ? null : (kind) => exportPage(kind)} onCsv={isDb ? () => dbApi.current?.exportCsv() : null} />
               {owner && <PageLook note={current} setMeta={setMeta} />}
               {owner && <div className="pop-wrap">

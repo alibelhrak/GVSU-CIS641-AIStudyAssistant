@@ -31,10 +31,11 @@ import { useResizable } from './lib/resize.jsx';
 
 // The notes editor is big, so it loads only when Notes is opened
 const Notes = lazy(() => import('./pages/Notes.jsx'));
+const Flashcards = lazy(() => import('./pages/Flashcards.jsx'));
 const Groups = lazy(() => import('./pages/Groups.jsx'));
 const People = lazy(() => import('./pages/People.jsx'));
 const Messages = lazy(() => import('./pages/Messages.jsx'));
-import { useMessagesCount } from './pages/MessagesCount.js';
+import { useMessagesCount, useCardsDue } from './pages/MessagesCount.js';
 const PublicNote = lazy(() => import('./pages/PublicNote.jsx'));
 
 const greeting = () => {
@@ -57,6 +58,8 @@ const PAGES = [
     title: () => 'Materials', sub: 'Keep the files and links for every course in one place.' },
   { to: '/notes', label: 'Notes', icon: 'note', emoji: '🗒️', bare: true, element: <Notes />, path: '/notes/:id?',
     title: () => 'Notes', sub: '' },
+  { to: '/flashcards', label: 'Flashcards', icon: 'cards', emoji: '🃏', element: <Flashcards />, path: '/flashcards/:id?',
+    title: () => 'Flashcards', sub: 'Make cards from your notes and files. Each comes back right before you would forget it.' },
   { to: '/groups', label: 'Study groups', icon: 'users', emoji: '👥', element: <Groups />, path: '/groups/:id?',
     title: () => 'Study groups', sub: 'Plan with classmates: shared deadlines, pages you edit together and a group chat.' },
   { to: '/messages', label: 'Messages', icon: 'mail', emoji: '💬', bare: true, element: <Messages />, path: '/messages/:id?',
@@ -76,7 +79,8 @@ function Sidebar({ onNavigate, onSettings, onTrash, onHide, onLeave, onFind, onI
   const { courses, tasks, recs } = useData();
   const dueSoon = tasks.filter((t) => !t.done && daysUntil(t.dueDate) >= 0 && daysUntil(t.dueDate) <= 7).length;
   const messages = useMessagesCount();
-  const badge = { '/': recs.length, '/tasks': dueSoon, '/messages': messages };
+  const cardsDue = useCardsDue();
+  const badge = { '/': recs.length, '/tasks': dueSoon, '/messages': messages, '/flashcards': cardsDue };
 
   return (
     <aside className="sidebar" onMouseLeave={onLeave}>

@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ConnectCalendars, useCalendarEvents } from '../lib/lms.jsx';
 import { Tips } from '../lib/tips.jsx';
+import { Icon } from '../icons.jsx';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useData } from '../lib/store.jsx';
@@ -165,10 +166,28 @@ export default function Dashboard() {
             </div>
           </div>
           <LogTime />
+          <CardsDue />
           <ConnectCalendars compact />
         </div>
       </div>
       <Tips />
+    </div>
+  );
+}
+/** Flashcards to review today (hidden until the student has a deck) */
+function CardsDue() {
+  const [s, setS] = useState(null);
+  useEffect(() => { api.get('/flashcards/summary').then(setS).catch(() => {}); }, []);
+  if (!s?.decks) return null;
+  const ready = s.due + Math.min(s.fresh, 20);
+  return (
+    <div className="panel cards-due">
+      <span className="cards-due-icon"><Icon name="cards" size={18} /></span>
+      <div>
+        <b>{s.due ? `${s.due} flashcard${s.due === 1 ? '' : 's'} to review` : s.fresh ? `${s.fresh} new flashcard${s.fresh === 1 ? '' : 's'} to learn` : 'Flashcards: all caught up'}</b>
+        <p className="muted small">{s.due || s.fresh ? 'A few minutes now keeps them from slipping away.' : 'Next reviews come back when they are due.'}</p>
+      </div>
+      {ready > 0 ? <Link className="btn primary sm" to="/flashcards?study=all">Study</Link> : <Link className="btn ghost sm" to="/flashcards">Open</Link>}
     </div>
   );
 }

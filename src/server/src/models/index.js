@@ -493,3 +493,39 @@ export const ChatFile = model('ChatFile', new Schema({
   h: Number,
   data: { type: Buffer, required: true },
 }, opts).index({ message: 1 }).index({ kind: 1, ref: 1 }));
+
+/** A set of flashcards (made by hand, or by the AI from a page, a file or pasted text) */
+export const Deck = model('Deck', new Schema({
+  user: ref('User'),
+  title: { type: String, required: [true, 'Give the deck a name'], trim: true, maxlength: 120 },
+  course: { type: Schema.Types.ObjectId, ref: 'Course', default: null },
+  source: { type: String, default: '', maxlength: 200 },   // "Page: Brain vessels", "File: lecture3.pdf"
+}, opts));
+
+/** One flashcard and where it is in its review schedule (services/srs.js) */
+export const Card = model('Card', new Schema({
+  user: ref('User'),
+  deck: ref('Deck'),
+  front: { type: String, required: [true, 'Write the front of the card'], trim: true, maxlength: 1000 },
+  back: { type: String, required: [true, 'Write the back of the card'], trim: true, maxlength: 3000 },
+  due: { type: Date, default: Date.now },
+  interval: { type: Number, default: 0 },   // days until the next review
+  ease: { type: Number, default: 2.5 },
+  reps: { type: Number, default: 0 },       // reviews in a row answered right
+  lapses: { type: Number, default: 0 },     // times forgotten after being learned
+  lastAt: { type: Date, default: null },
+}, opts).index({ user: 1, due: 1 }));
+
+/** A problem seen in the app (server error, browser crash, failed save), grouped by kind (services/alerts.js) */
+export const ErrorLog = model('ErrorLog', new Schema({
+  key: { type: String, required: true, unique: true, maxlength: 64 },   // fingerprint: same problem → same row
+  source: { type: String, enum: ['server', 'browser'], required: true },
+  message: { type: String, maxlength: 600 },
+  stack: { type: String, maxlength: 4000 },
+  where: { type: String, maxlength: 300 },      // route or page
+  status: Number,
+  count: { type: Number, default: 1 },
+  users: { type: [String], default: [] },       // a few user ids, to see how many people it hits
+  last: { type: Date, default: Date.now },
+  emailedCount: { type: Number, default: 0 },   // count when the last alert email went out
+}, opts));

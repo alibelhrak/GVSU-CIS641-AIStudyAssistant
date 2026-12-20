@@ -25,6 +25,8 @@ import linkRoutes from './routes/links.js';
 import searchRoutes from './routes/search.js';
 import notificationRoutes from './routes/notifications.js';
 import reminderRoutes, { publicReminders } from './routes/reminders.js';
+import clientErrorRoutes from './routes/clientErrors.js';
+import flashcardRoutes from './routes/flashcards.js';
 import noteFileRoutes, { publicNoteFiles } from './routes/noteFiles.js';
 import chatFileRoutes, { publicChatFiles } from './routes/chatFiles.js';
 import peopleRoutes from './routes/people.js';
@@ -43,6 +45,7 @@ export function createApp() {
   app.use('/api/zoom', publicZoom);             // Zoom sends students back here after linking, and its webhook (no login)
   app.use('/api/chat-files', publicChatFiles);  // pictures and files in chats, by their signed link
   app.use('/api/note-files', publicNoteFiles);  // files in notes, by their signed link (no login)
+  app.use('/api/client-errors', clientErrorRoutes);   // the browser reports crashes and failed saves (login optional)
   app.use('/api/reports', reportRoutes);       // reporting harmful content (login optional), and the moderator's link
 
   // Everything below under /api needs a valid login token
@@ -69,6 +72,7 @@ export function createApp() {
   app.use('/api/search', searchRoutes);
   app.use('/api/notifications', notificationRoutes);   // the 🔔 inbox          // Quick Find (Ctrl+K)            // link previews for Web bookmark blocks
   app.use('/api/reminders', reminderRoutes);
+  app.use('/api/flashcards', flashcardRoutes);      // flashcard decks and spaced-repetition reviews
 
   // Online (Render): also serve the built React app from client/dist.
   // Every address that is not /api gets index.html, so React Router can show the right page.

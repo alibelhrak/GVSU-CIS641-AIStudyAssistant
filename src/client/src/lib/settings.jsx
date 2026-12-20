@@ -199,6 +199,8 @@ function Account() {
       <h3 className="set-h">Security</h3>
       <PasswordRow />
       <SessionsRow />
+      <h3 className="set-h">Your data</h3>
+      <ExportRow />
       <h3 className="set-h danger">Delete account</h3>
       <div className="set-danger"><DeleteAccount /></div>
     </>
@@ -520,4 +522,37 @@ function Settings({ onClose, onOpenReminders, start = 'account' }) {
 
 export function SettingsPanel(props) {
   return createPortal(<Settings {...props} />, document.body);
+}
+
+/** "Download all my data": every page, flashcard and plan in one .zip (lib/exportAll.js) */
+function ExportRow() {
+  const [state, setState] = useState(null);   // null | { text, pct } | { done, summary } | { error }
+  const run = async () => {
+    setState({ text: 'Starting…', pct: 0 });
+    try {
+      const { exportEverything } = await import('./exportAll.js');
+      const { blob, name, summary } = await exportEverything((text, d, n) => setState({ text, pct: n ? Math.round((d / n) * 100) : 0 }));
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      setState({ done: true, summary, size: blob.size });
+    } catch (err) {
+      setState({ error: err.message || 'The download could not be made. Try again.' });
+    }
+  };
+  const busy = state && !state.done && !state.error;
+  const s = state?.summary;
+  return (
+    <div className="set-row export-row">
+      <div>
+        <b>Download all my data</b>
+        <p className="muted small">Every page (as Markdown, with its pictures and files), your flashcards, courses, assignments and study time, in one .zip. A good backup, and you can open it without the app.</p>
+        {busy && <div className="export-progress"><i style={{ width: `${Math.max(4, state.pct)}%` }} /><span>{state.text}</span></div>}
+        {state?.done && <p className="export-done"><Icon name="tick" size={14} /> Downloaded: {s.pages} pages, {s.files} files, {s.cards} flashcards ({(state.size / 1048576).toFixed(1)} MB).{s.skipped.length ? ` ${s.skipped.length} item${s.skipped.length === 1 ? '' : 's'} could not be included (listed in README.txt).` : ''}</p>}
+        {state?.error && <p className="export-err">{state.error}</p>}
+      </div>
+      <button className="btn" type="button" onClick={run} disabled={busy}><Icon name="download" size={15} /> {busy ? 'Preparing…' : 'Download .zip'}</button>
+    </div>
+  );
 }

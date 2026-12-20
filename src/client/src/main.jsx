@@ -6,7 +6,11 @@ import { AuthProvider } from './lib/auth.jsx';
 import App from './App.jsx';
 import { initI18n } from './lib/i18n.jsx';
 import WakeNotice from './lib/wake.jsx';
+import ErrorBoundary from './lib/ErrorBoundary.jsx';
+import { watchErrors } from './lib/errorReport.js';
 import './styles.css';
+
+watchErrors();   // crashes in the page are reported to the app owner
 
 // Load the chosen language first, so the app never flashes in English
 initI18n().finally(() => createRoot(document.getElementById('root')).render(
@@ -14,7 +18,7 @@ initI18n().finally(() => createRoot(document.getElementById('root')).render(
     <ThemeProvider>
       <BrowserRouter>
         <AuthProvider>
-          <App />
+          <ErrorBoundary><App /></ErrorBoundary>
           <WakeNotice />
         </AuthProvider>
       </BrowserRouter>
