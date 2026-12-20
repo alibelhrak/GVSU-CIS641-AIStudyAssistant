@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BlockNoteEditor, BlockNoteSchema, createCodeBlockSpec, defaultBlockSpecs, defaultInlineContentSpecs, defaultStyleSpecs, filterSuggestionItems } from '@blocknote/core';
@@ -35,6 +35,7 @@ import { useResizable } from '../lib/resize.jsx';
 import { useLive, colorFor } from '../lib/live.js';
 import { useAuth } from '../lib/auth.jsx';
 import { saveDraft, readDraft, dropDraft } from '../lib/drafts.js';
+import { isOffline, warmPages } from '../lib/offline.js';
 import { reportError } from '../lib/errorReport.js';
 import { ShareDialog, Presence } from './NoteShare.jsx';
 import { ReportDialog } from './Report.jsx';
@@ -42,6 +43,8 @@ import { Icon } from '../icons.jsx';
 import { NoteAI, WRITE_ACTIONS, aiContext } from './NoteAI.jsx';
 import { NotesChat } from './NotesChat.jsx';
 import '../notes.css';
+
+const LectureDialog = lazy(() => import('../lib/LectureDialog.jsx'));   // Lecture → notes
 
 /*
  * Notes: Notion-style pages.
@@ -242,7 +245,7 @@ function SlashMenu({ items, selectedIndex, onItemClick, loadingState, mention = 
 const MentionMenu = (props) => <SlashMenu {...props} mention />;
 
 /** The "⋯" menu of a page: duplicate, move, export, history */
-function PageMenu({ owner, locked, onLock, onDuplicate, onMove, onHistory, onExport, onCsv, onCards }) {
+function PageMenu({ owner, locked, onLock, onDuplicate, onMove, onHistory, onExport, onCsv, onCards, onExam }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef(null);
   useEffect(() => {
@@ -262,6 +265,7 @@ function PageMenu({ owner, locked, onLock, onDuplicate, onMove, onHistory, onExp
           {onHistory && item('history', 'Page history', onHistory)}
           {owner && onLock && item('lock', locked ? 'Unlock page' : 'Lock page', onLock)}
           {onCards && item('cards', 'Make flashcards', onCards)}
+          {onExam && item('quiz', 'Make a practice exam', onExam)}
           <p className="code-menu-title">Export</p>
           {onExport && item('file', 'PDF', () => onExport('pdf'))}
           {onExport && item('file', 'Word (.docx)', () => onExport('docx'))}
@@ -1206,7 +1210,7 @@ export default function Notes() {
       const reason = !err.status ? 'No connection. Your changes are kept on this computer and will save when you are back online.' : err.message;
       setSaveError(reason);
       setStatus('error');
-      if (failed.current.shown !== reason) { failed.current.shown = reason; notify(retry ? reason : `Not saved: ${err.message}`); }
+      if (failed.current.shown !== reason && !(retry && isOffline())) { failed.current.shown = reason; notify(retry ? reason : `Not saved: ${err.message}`); }   // offline: the bar at the top says it
       if (retry) {
         failed.current.tries += 1;
         clearTimeout(failed.current.timer);
@@ -1264,7 +1268,7 @@ export default function Notes() {
 
   // ---------- Loading ----------
   const loadList = useCallback(() => Promise.all([
-    api.get('/notes').then(setNotes).catch((err) => { setNotes((n) => n || []); notify(err.message); }),
+    api.get('/notes').then((l) => { setNotes(l); if (!isOffline()) setTimeout(() => warmPages(l, api.get), 4000); }).catch((err) => { setNotes((n) => n || []); notify(err.message); }),
     api.get('/folders').then(setFolders).catch(() => {}),
     api.get('/notes/shared').then(setSharedNotes).catch(() => {}),
   ]), [notify]);
@@ -1402,6 +1406,18 @@ export default function Notes() {
     if (!files.length || !editor || !current) return;
     const n = await insertFiles(editor, files, { anchor: editor.document.at(-1), upload: makeUploader(current.id), notify });
     if (n) notify(n === 1 ? `Added ${files[0].name} to this page` : `Added ${n} files to this page`);
+  };
+
+  // Lecture → notes (lib/LectureDialog.jsx): the notes (Markdown) become a new page
+  const [lecture, setLecture] = useState(false);
+  const lectureToPage = async ({ title, markdown: md, course }) => {
+    try {
+      const parser = editorRef.current || BlockNoteEditor.create({ schema: SCHEMA });
+      const blocks = await parser.tryParseMarkdownToBlocks(md);
+      const n = await api.post('/notes', { title: title || 'Lecture', icon: '🎙️', content: blocks, ...(course ? { course } : {}) });
+      await loadList(); open(n.id || n._id);
+      notify(t('Your lecture notes are ready'));
+    } catch (err) { notify(err.message); }
   };
 
   const importPage = async (file) => {
@@ -1753,11 +1769,15 @@ export default function Notes() {
                   <Icon name="plus" size={16} /><span><b>As a new page</b><small>Word, Excel, CSV, Markdown, text or HTML</small></span>
                   <input type="file" accept={IMPORT_TYPES} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; setImportMenu(false); if (f) importPage(f); }} />
                 </label>
+                <button type="button" role="menuitem" onClick={() => { setImportMenu(false); setLecture(true); }}>
+                  <Icon name="mic" size={16} /><span><b>A lecture recording</b><small>Record or upload audio: transcript and study notes</small></span>
+                </button>
               </div>
             )}
           </div>
         </div>
       </aside>
+      {lecture && <Suspense fallback={null}><LectureDialog onClose={() => setLecture(false)} onCreate={lectureToPage} /></Suspense>}
       {panel && <div className="history-scrim" onClick={() => setPanel(false)} aria-hidden="true" />}
 
       <div className="notes-main">
@@ -1779,6 +1799,7 @@ export default function Notes() {
             <div className="notes-tools">
               <span className={`save-state ${status}`} key={status}>
                 {status === 'saving' ? <><i className="save-dot" />Saving…</> : status === 'saved' ? <><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path className="save-check" d="M2.5 6.5l2.2 2.2L9.5 3.8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>Saved</>
+                  : status === 'error' && isOffline() ? <span className="save-offline" title="You're offline. Your changes are kept on this device and saved when you're back online.">Offline · kept on this device</span>
                   : status === 'error' ? <>Not saved <button type="button" className="save-retry" title={saveError} onClick={() => { clearTimeout(failed.current.timer); flush(); }}>Try again</button></> : `Edited ${ago(current.updatedAt)}`}
               </span>
               {liveOn && <Presence people={people} />}
@@ -1840,7 +1861,7 @@ export default function Notes() {
                   <img src="/logo.png" alt="" width={16} height={16} /> Ask AI
                 </button>
               )}
-              <PageMenu onCards={current.db ? undefined : () => { flush(); navigate(`/flashcards?make=${current.id}`); }} owner={owner} locked={Boolean(current.locked)} onLock={toggleLock} onDuplicate={duplicate} onMove={() => setMoveOpen2(true)} onHistory={viewer || isDb ? null : () => setHistoryOpen(true)}
+              <PageMenu onCards={current.db ? undefined : () => { flush(); navigate(`/flashcards?make=${current.id}`); }} onExam={current.db ? undefined : () => { flush(); navigate(`/exams?make=${current.id}`); }} owner={owner} locked={Boolean(current.locked)} onLock={toggleLock} onDuplicate={duplicate} onMove={() => setMoveOpen2(true)} onHistory={viewer || isDb ? null : () => setHistoryOpen(true)}
                 onExport={isDb ? null : (kind) => exportPage(kind)} onCsv={isDb ? () => dbApi.current?.exportCsv() : null} />
               {owner && <PageLook note={current} setMeta={setMeta} />}
               {owner && <div className="pop-wrap">

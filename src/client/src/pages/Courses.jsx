@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { GradesDialog, courseGrade } from '../lib/grades.jsx';
 import { api } from '../lib/api.js';
 import { useData } from '../lib/store.jsx';
 import { daysUntil, fmtH, relDay } from '../lib/dates.js';
@@ -83,6 +84,7 @@ export default function Courses() {
   const [form, setForm] = useState(BLANK);
   const [confirming, setConfirming] = useState(null);   // id of the course waiting for "Remove?"
   const [editing, setEditing] = useState(null);         // id of the course being edited
+  const [gradesFor, setGradesFor] = useState(null);     // the course whose grades are open
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   const submit = async (e) => {
@@ -115,9 +117,13 @@ export default function Courses() {
         {courses.map((c) => {
           const open = tasks.filter((t) => t.course === c.id && !t.done);
           const next = open[0];   // tasks come sorted by due date
+          const g = courseGrade(c);
           return (
             <div className={`course ${editing === c.id ? 'editing' : ''}`} key={c.id} style={{ '--c': c.color }}>
-              <div><div className="mono muted" data-no-translate>{c.code}</div><h3 data-no-translate>{c.name}</h3></div>
+              <div className="course-top">
+                <div><div className="mono muted" data-no-translate>{c.code}</div><h3 data-no-translate>{c.name}</h3></div>
+                {g && <button type="button" className="course-grade" onClick={() => setGradesFor(c)} title="Your grade so far"><b>{g.letter}</b><span>{g.pct}%</span></button>}
+              </div>
               {editing === c.id ? <CourseEditor course={c} onDone={() => setEditing(null)} /> : (<>
               <div className="stats">
                 <div><b>{open.length}</b>open tasks</div>
@@ -134,6 +140,7 @@ export default function Courses() {
                 </div>
               ) : (
                 <div className="course-btns">
+                  <button className="btn ghost sm" type="button" onClick={() => setGradesFor(c)}><Icon name="chart" size={14} /> Grades</button>
                   <button className="btn ghost sm" type="button" onClick={() => { setConfirming(null); setEditing(c.id); }}><Icon name="pencil" size={14} /> Edit course</button>
                   <button className="btn ghost sm" type="button" onClick={() => setConfirming(c.id)}>Remove course</button>
                 </div>
@@ -143,6 +150,7 @@ export default function Courses() {
           );
         })}
       </div>
+      {gradesFor && <GradesDialog course={courses.find((c) => c.id === gradesFor.id) || gradesFor} onClose={() => setGradesFor(null)} />}
     </div>
   );
 }

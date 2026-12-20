@@ -98,6 +98,8 @@ export const User = model('User', new Schema({
   // App language (also used for emails sent later)
   language: { type: String, enum: ['en', 'fr', 'es', 'ar', 'zh', 'hi'], default: 'en' },
   // Reminders the student turned on (all off until they choose), and how to send them
+  // Weekly backup by email (services/backup.js)
+  backup: { weekly: { type: Boolean, default: false }, lastAt: { type: Date, default: null } },
   reminders: {
     daily: { type: Boolean, default: false },       // morning summary
     deadlines: { type: Boolean, default: false },   // due today / due tomorrow
@@ -130,6 +132,20 @@ export const Course = model('Course', new Schema({
   name: { type: String, required: [true, 'Course name is required'], trim: true },
   weeklyGoalHours: { type: Number, default: 5, min: 0, max: 168 },   // null = no weekly goal
   color: { type: String, default: '#2b4fd8' },
+  // Grade tracker: what counts toward the final grade, and the student's scores so far
+  grading: {
+    items: { type: [{ _id: false,
+      id: { type: String, maxlength: 40 },
+      name: { type: String, trim: true, maxlength: 120 },
+      category: { type: String, trim: true, maxlength: 60, default: '' },
+      weight: { type: Number, min: 0, max: 100, default: 0 },     // % of the final grade
+      score: { type: Number, min: 0, default: null },              // null = not graded yet
+      max: { type: Number, min: 0.01, default: 100 },
+      task: { type: Schema.Types.ObjectId, ref: 'Task', default: null },
+    }], default: [] },
+    target: { type: String, maxlength: 4, default: 'A' },
+    scale: { type: [{ _id: false, letter: { type: String, maxlength: 4 }, min: { type: Number, min: 0, max: 100 } }], default: undefined },
+  },
 }, opts));
 
 export const Task = model('Task', new Schema({
@@ -174,6 +190,7 @@ export const Material = model('Material', new Schema({
   storedName: String,
   size: Number,
   mimeType: String,
+  blob: { type: Schema.Types.ObjectId, ref: 'StoredFile', default: null },   // the file itself, in the database (Render's disk is wiped on redeploy)
 }, opts));
 
 export const Recommendation = model('Recommendation', new Schema({
@@ -333,7 +350,7 @@ export const GroupMeeting = model('GroupMeeting', new Schema({
   group: ref('Group'),
   createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   topic: { type: String, required: [true, 'Name the meeting'], trim: true, maxlength: 120 },
-  provider: { type: String, enum: ['zoom', 'link'], default: 'zoom' },
+  provider: { type: String, enum: ['zoom', 'link', 'jitsi'], default: 'zoom' },   // jitsi: a free video call link, no account needed to join
   start: { type: Date, required: true },        // when it starts (for "now": the moment it was made)
   duration: { type: Number, default: 60, min: 5, max: 600 },   // minutes
   joinUrl: { type: String, required: true, maxlength: 1000 },
@@ -529,3 +546,117 @@ export const ErrorLog = model('ErrorLog', new Schema({
   last: { type: Date, default: Date.now },
   emailedCount: { type: Number, default: 0 },   // count when the last alert email went out
 }, opts));
+
+/** A practice exam the AI wrote from the student's material */
+export const Exam = model('Exam', new Schema({
+  user: ref('User'),
+  course: { type: Schema.Types.ObjectId, ref: 'Course', default: null },
+  title: { type: String, trim: true, maxlength: 160, required: true },
+  source: { type: String, maxlength: 200, default: '' },
+  minutes: { type: Number, min: 0, max: 300, default: 0 },   // 0 = no time limit
+  questions: { type: [{ _id: false,
+    id: String,
+    type: { type: String, enum: ['mc', 'short'] },
+    q: { type: String, maxlength: 1500 },
+    options: { type: [String], default: undefined },
+    answer: Schema.Types.Mixed,          // option index (mc) or a model answer (short)
+    explanation: { type: String, maxlength: 2000, default: '' },
+    topic: { type: String, maxlength: 80, default: '' },
+  }], default: [] },
+}, opts));
+
+/** One try at a practice exam, graded */
+export const ExamAttempt = model('ExamAttempt', new Schema({
+  user: ref('User'),
+  exam: ref('Exam'),
+  course: { type: Schema.Types.ObjectId, ref: 'Course', default: null },
+  seconds: { type: Number, default: 0 },
+  score: { type: Number, default: 0 },   // 0-100
+  results: { type: [{ _id: false, id: String, given: Schema.Types.Mixed, correct: Boolean, partial: Boolean, feedback: String, topic: String }], default: [] },
+}, opts));
+
+/** "When can we meet?": everyone marks the times they are free (pre-filled from their calendars) */
+export const GroupPoll = model('GroupPoll', new Schema({
+  group: ref('Group'),
+  createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  title: { type: String, trim: true, maxlength: 120, default: '' },
+  slots: { type: [Date], default: [] },             // start of each time slot
+  slotMinutes: { type: Number, default: 30, min: 15, max: 120 },
+  duration: { type: Number, default: 60, min: 15, max: 480 },   // how long the meeting will be
+  answers: { type: [{ _id: false, user: { type: Schema.Types.ObjectId, ref: 'User' }, free: { type: [Number], default: [] }, at: Date }], default: [] },
+  meeting: { type: Schema.Types.ObjectId, ref: 'GroupMeeting', default: null },   // set once a time is chosen
+}, opts).index({ group: 1, createdAt: -1 }));
+
+/** A card on a group's project board (to do, doing, done) */
+export const BoardCard = model('BoardCard', new Schema({
+  group: ref('Group'),
+  createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
+  title: { type: String, required: [true, 'Name the card'], trim: true, maxlength: 200 },
+  note: { type: String, trim: true, maxlength: 2000, default: '' },
+  status: { type: String, enum: ['todo', 'doing', 'done'], default: 'todo' },
+  owner: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+  due: { type: String, default: null },             // YYYY-MM-DD
+  rank: { type: Number, default: 0 },               // order inside its column
+}, opts).index({ group: 1, status: 1, rank: 1 }));
+
+/** A file kept in the database: material files and paper PDFs (Render's disk is wiped on each redeploy) */
+export const StoredFile = model('StoredFile', new Schema({
+  user: ref('User'),
+  kind: { type: String, enum: ['material', 'paper'], required: true },
+  name: { type: String, maxlength: 255 },
+  mimeType: { type: String, maxlength: 150, default: 'application/octet-stream' },
+  size: Number,
+  data: { type: Buffer, required: true },
+}, opts));
+
+/** A paper in the student's library */
+export const Paper = model('Paper', new Schema({
+  user: ref('User'),
+  course: { type: Schema.Types.ObjectId, ref: 'Course', default: null },
+  type: { type: String, maxlength: 40, default: 'article' },     // article, conference, book, chapter, preprint, thesis, other
+  title: { type: String, trim: true, maxlength: 500, required: true },
+  authors: { type: [{ _id: false, given: { type: String, maxlength: 80 }, family: { type: String, maxlength: 80 } }], default: [] },
+  year: { type: Number, min: 1000, max: 3000, default: null },
+  venue: { type: String, trim: true, maxlength: 300, default: '' },  // journal or conference
+  volume: { type: String, maxlength: 20, default: '' },
+  issue: { type: String, maxlength: 20, default: '' },
+  pages: { type: String, maxlength: 30, default: '' },
+  publisher: { type: String, maxlength: 200, default: '' },
+  doi: { type: String, trim: true, maxlength: 200, default: '' },
+  arxiv: { type: String, trim: true, maxlength: 40, default: '' },
+  url: { type: String, trim: true, maxlength: 1000, default: '' },
+  abstract: { type: String, maxlength: 6000, default: '' },
+  tags: { type: [String], default: [] },
+  notes: { type: String, maxlength: 10000, default: '' },
+  read: { type: Boolean, default: false },
+  pdf: { type: Schema.Types.ObjectId, ref: 'StoredFile', default: null },
+  pdfName: { type: String, maxlength: 255, default: '' },
+  text: { type: String, default: '' },                            // the PDF's text (with [Page N]), for Ask AI
+  pageCount: { type: Number, default: 0 },
+}, opts).index({ user: 1, createdAt: -1 }));
+
+/** A highlight in a PDF (a material file or a paper) */
+export const Highlight = model('Highlight', new Schema({
+  user: ref('User'),
+  target: { type: String, enum: ['material', 'paper'], required: true },
+  ref: { type: Schema.Types.ObjectId, required: true },
+  page: { type: Number, min: 1, required: true },
+  rects: { type: [{ _id: false, x: Number, y: Number, w: Number, h: Number }], default: [] },   // boxes as a share of the page (0-1)
+  text: { type: String, maxlength: 4000, default: '' },
+  color: { type: String, enum: ['yellow', 'green', 'blue', 'pink'], default: 'yellow' },
+  note: { type: String, maxlength: 2000, default: '' },
+}, opts).index({ user: 1, target: 1, ref: 1 }));
+
+/** A lecture recording being turned into notes (the audio is not kept) */
+export const Lecture = model('Lecture', new Schema({
+  user: ref('User'),
+  course: { type: Schema.Types.ObjectId, ref: 'Course', default: null },
+  title: { type: String, maxlength: 200, default: 'Lecture' },
+  status: { type: String, enum: ['working', 'done', 'failed'], default: 'working' },
+  step: { type: String, maxlength: 200, default: '' },
+  progress: { type: Number, default: 0 },           // 0-100
+  seconds: { type: Number, default: 0 },            // length of the audio
+  transcript: { type: String, default: '' },
+  notes: { type: String, default: '' },             // Markdown
+  error: { type: String, maxlength: 500, default: '' },
+}, opts).index({ user: 1, createdAt: -1 }));

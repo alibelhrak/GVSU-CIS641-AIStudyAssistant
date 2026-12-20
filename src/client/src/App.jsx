@@ -2,6 +2,9 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from './lib/auth.jsx';
 import { DataProvider, useData } from './lib/store.jsx';
+import { FocusProvider, useFocus } from './lib/focus.jsx';
+import { isOffline } from './lib/offline.js';
+import { syncDrafts } from './lib/drafts.js';
 import { useTheme } from './lib/theme.jsx';
 import { api } from './lib/api.js';
 import { SettingsPanel } from './lib/settings.jsx';
@@ -32,6 +35,8 @@ import { useResizable } from './lib/resize.jsx';
 // The notes editor is big, so it loads only when Notes is opened
 const Notes = lazy(() => import('./pages/Notes.jsx'));
 const Flashcards = lazy(() => import('./pages/Flashcards.jsx'));
+const Exams = lazy(() => import('./pages/Exams.jsx'));
+const Papers = lazy(() => import('./pages/Papers.jsx'));
 const Groups = lazy(() => import('./pages/Groups.jsx'));
 const People = lazy(() => import('./pages/People.jsx'));
 const Messages = lazy(() => import('./pages/Messages.jsx'));
@@ -60,6 +65,10 @@ const PAGES = [
     title: () => 'Notes', sub: '' },
   { to: '/flashcards', label: 'Flashcards', icon: 'cards', emoji: '🃏', element: <Flashcards />, path: '/flashcards/:id?',
     title: () => 'Flashcards', sub: 'Make cards from your notes and files. Each comes back right before you would forget it.' },
+  { to: '/exams', label: 'Practice exams', icon: 'quiz', emoji: '🎯', element: <Exams />, path: '/exams/:id?',
+    title: () => 'Practice exams', sub: 'Timed exams written from your material, graded, with the topics you miss most.' },
+  { to: '/papers', label: 'Papers', icon: 'library', emoji: '📑', element: <Papers />, path: '/papers/:id?',
+    title: () => 'Paper library', sub: 'Papers by DOI, arXiv or PDF, with citations, highlights, notes, and AI answers across them.' },
   { to: '/groups', label: 'Study groups', icon: 'users', emoji: '👥', element: <Groups />, path: '/groups/:id?',
     title: () => 'Study groups', sub: 'Plan with classmates: shared deadlines, pages you edit together and a group chat.' },
   { to: '/messages', label: 'Messages', icon: 'mail', emoji: '💬', bare: true, element: <Messages />, path: '/messages/:id?',
@@ -99,6 +108,7 @@ function Sidebar({ onNavigate, onSettings, onTrash, onHide, onLeave, onFind, onI
           <span>Search</span>
           <kbd className="side-kbd">{FIND_KEY}</kbd>
         </button>
+        <FocusLink onNavigate={onNavigate} />
         <button type="button" className="side-link side-inbox" onClick={() => { onNavigate(); onInbox(); }} title="Inbox: shares, mentions, comments and suggestions">
           <Icon name="bell" />
           <span>Inbox</span>
@@ -134,6 +144,16 @@ function Sidebar({ onNavigate, onSettings, onTrash, onHide, onLeave, onFind, onI
         </button>
       </div>
     </aside>
+  );
+}
+
+/** "Focus" in the sidebar: opens the focus timer (a dot shows while it runs) */
+function FocusLink({ onNavigate }) {
+  const focus = useFocus();
+  return (
+    <button type="button" className="side-link" onClick={() => { onNavigate(); focus?.open(); }} title="Focus timer: study in rounds, logged to your course">
+      <Icon name="target" /><span>Focus timer</span>{focus?.running && <span className={`focus-dot ${focus.phase}`} aria-label="running" />}
+    </button>
   );
 }
 
@@ -194,6 +214,33 @@ function usePrefsSync() {
     const timer = setTimeout(() => { api.patch('/auth/me', { prefs: mine }).then((r) => setUser(r.user)).catch(() => {}); }, 700);
     return () => clearTimeout(timer);
   }, [theme, accent, prefs]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/** "You're offline" bar, and sending waiting page edits once the connection is back */
+function OfflineBar() {
+  const { user } = useAuth();
+  const { notify } = useData();
+  const [off, setOff] = useState(isOffline());
+  const [back, setBack] = useState(false);
+  useEffect(() => {
+    const sync = () => syncDrafts(user.id, api).then((n) => { if (n) notify(n === 1 ? 'A page you edited offline was saved' : `${n} pages you edited offline were saved`); });
+    const on = (e) => {
+      setOff(e.detail);
+      if (!e.detail) { setBack(true); setTimeout(() => setBack(false), 4000); sync(); }
+    };
+    window.addEventListener('sa-offline', on);
+    const t = setTimeout(sync, 5000);   // anything left from last time
+    // Keep the main parts of the app on this device, so they open offline later
+    const warm = setTimeout(() => { if (!isOffline()) Promise.all([import('./pages/Notes.jsx'), import('./pages/Flashcards.jsx')]).catch(() => {}); }, 8000);
+    return () => { window.removeEventListener('sa-offline', on); clearTimeout(t); clearTimeout(warm); };
+  }, [user.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!off && !back) return null;
+  return (
+    <div className={`offline-bar ${off ? 'off' : 'back'}`} role="status">
+      <Icon name={off ? 'globe' : 'tick'} size={15} />
+      {off ? <span><b>You’re offline.</b> You’re seeing what was saved on this device. Edits to your pages are kept here and saved when you’re back online.</span> : <span><b>Back online.</b> Saving what you changed…</span>}
+    </div>
+  );
 }
 
 function Shell() {
@@ -264,6 +311,7 @@ function Shell() {
       {inboxOpen && <Inbox onClose={() => setInboxOpen(false)} onRead={(d) => setInboxCount((n) => (d === 0 ? 0 : Math.max(0, n + d)))} />}
       <div className="scrim" onClick={() => setOpen(false)} aria-hidden="true" />
       <div className="content">
+        <OfflineBar />
         <div className="topbar">
           <button className="icon-btn" type="button" onClick={() => setOpen(true)} aria-label="Open menu"><Icon name="menu" /></button>
           <span className="topbar-title">Study Assistant</span>
@@ -316,5 +364,5 @@ export default function App() {
       </Routes>
     );
   }
-  return <DataProvider key={user.id}><Shell /></DataProvider>;
+  return <DataProvider key={user.id}><FocusProvider><Shell /></FocusProvider></DataProvider>;
 }

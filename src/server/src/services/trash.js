@@ -4,6 +4,7 @@
  * so restoring puts back exactly the same records, with the same ids and dates.
  */
 import fs from 'node:fs/promises';
+import { deleteStored } from './storage.js';
 import path from 'node:path';
 import { config } from '../config.js';
 import {
@@ -30,7 +31,7 @@ async function collect(kind, doc, userId) {
     ]);
     return {
       items: { Course: [doc], Task: tasks, StudySession: sessions, StudyLog: logs, Material: materials },
-      files: materials.filter((m) => m.kind === 'file' && m.storedName).map((m) => m.storedName),
+      files: materials.filter((m) => m.kind === 'file' && (m.storedName || m.blob)).map((m) => (m.blob ? `db:${m.blob}` : m.storedName)),
       notes: notes.map((n) => n._id),
       detail: [count(tasks.length, 'task'), count(sessions.length, 'session'), count(materials.length, 'material')].filter(Boolean).join(' · '),
     };
@@ -45,7 +46,7 @@ async function collect(kind, doc, userId) {
     }
     return { items: { Note: all }, detail: all.length > 1 ? `+ ${count(all.length - 1, 'sub-page')}` : '' };
   }
-  if (kind === 'material') return { items: { Material: [doc] }, files: doc.kind === 'file' && doc.storedName ? [doc.storedName] : [] };
+  if (kind === 'material') return { items: { Material: [doc] }, files: doc.kind === 'file' ? [doc.blob ? `db:${doc.blob}` : doc.storedName].filter(Boolean) : [] };
   const model = { task: 'Task', session: 'StudySession', log: 'StudyLog', chat: 'Conversation' }[kind];
   return { items: { [model]: [doc] } };
 }
@@ -124,7 +125,9 @@ export async function restoreFromTrash(item) {
 export async function deleteForever(filter) {
   const items = await TrashItem.find(filter).select('files').lean();
   if (!items.length) return 0;
-  await Promise.all(items.flatMap((i) => i.files || []).map((f) => fs.rm(path.join(config.uploadDir, path.basename(f)), { force: true })));
+  const files = items.flatMap((i) => i.files || []);
+  await deleteStored(files.filter((f) => f.startsWith('db:')).map((f) => f.slice(3)));   // files kept in the database
+  await Promise.all(files.filter((f) => !f.startsWith('db:')).map((f) => fs.rm(path.join(config.uploadDir, path.basename(f)), { force: true })));
   await TrashItem.deleteMany({ _id: { $in: items.map((i) => i._id) } });
   return items.length;
 }

@@ -1,3 +1,5 @@
+import { keepable, readCopy, saveCopy, setOffline } from './offline.js';
+
 const TOKEN_KEY = 'study-assistant-token';
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
@@ -32,6 +34,8 @@ async function send(method, path, init) {
         const waitMore = ([502, 503, 504].includes(res.status) || renderPage) && Date.now() - start < WAKE_LIMIT;
         if (!waitMore) return res;
       } catch (err) {
+        // No internet on this device: don't wait for a server that can't be reached (offline mode)
+        if (navigator.onLine === false) { err.offline = true; throw err; }
         // No answer at all: the connection dropped while the server was starting
         if (method !== 'GET' || err.name === 'AbortError' || Date.now() - start >= WAKE_LIMIT) throw err;
       }
@@ -46,7 +50,9 @@ async function send(method, path, init) {
 
 async function request(method, path, body) {
   const isForm = body instanceof FormData;
-  const res = await send(method, path, {
+  let res;
+  try {
+    res = await send(method, path, {
     method,
     headers: {
       ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),
@@ -55,6 +61,18 @@ async function request(method, path, body) {
     },
     body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
   });
+  } catch (err) {
+    // Offline: show the copy kept on this device (lib/offline.js)
+    if (method === 'GET' && keepable(path)) {
+      const copy = await readCopy(path);
+      if (copy) { setOffline(true); return copy.data; }
+    }
+    if (err.name === 'AbortError') throw err;
+    const e = new Error(navigator.onLine === false ? 'You’re offline. This needs the internet: try again when you’re connected.' : 'The server can’t be reached. Check your connection and try again.');
+    e.offline = true;
+    throw e;
+  }
+  setOffline(false);
   if (res.status === 401 && !path.startsWith('/auth/')) onUnauthorized();
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
@@ -63,7 +81,9 @@ async function request(method, path, body) {
     err.data = data;   // extra fields, e.g. { needsVerification, email, ticket }
     throw err;
   }
-  return res.status === 204 ? null : res.json();
+  const data = res.status === 204 ? null : await res.json();
+  if (method === 'GET' && keepable(path)) saveCopy(path, data);   // for offline use
+  return data;
 }
 
 export const api = {

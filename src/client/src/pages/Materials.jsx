@@ -1,4 +1,9 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Icon } from '../icons.jsx';
+
+const PdfViewer = lazy(() => import('../lib/PdfViewer.jsx'));
+const isPdf = (m) => m.kind === 'file' && (m.mimeType === 'application/pdf' || /\.pdf$/i.test(m.name));
 import { api } from '../lib/api.js';
 import { useData } from '../lib/store.jsx';
 import { fmtDate, fmtSize } from '../lib/dates.js';
@@ -11,6 +16,13 @@ export default function Materials() {
   const [link, setLink] = useState({ name: '', url: '' });
   const [over, setOver] = useState(false);               // a file is being dragged over the box
   const input = useRef();
+  const [reading, setReading] = useState(null);           // { m, page }: the PDF open in the reader
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {   // /materials?open=<id>&page=N (from a highlights page)
+    const id = params.get('open');
+    const m = id && materials.find((x) => x.id === id);
+    if (m) { setReading({ m, page: Number(params.get('page')) || 1 }); setParams({}, { replace: true }); }
+  }, [params, materials]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const upload = (files) => {
     if (!target) return notify('Choose a course for these files first');
@@ -50,6 +62,7 @@ export default function Materials() {
                   </div>
                   <div className="sub"><Dot color={c.color} />{c.code} · {m.kind === 'link' ? 'Link' : fmtSize(m.size)} · added {fmtDate(m.createdAt.slice(0, 10))}</div>
                 </div>
+                {isPdf(m) && <button className="btn ghost sm" type="button" onClick={() => setReading({ m, page: 1 })} title="Read and highlight"><Icon name="pencil" size={13} /> Highlight</button>}
                 <button className="btn ghost sm" type="button" aria-label="Remove material"
                   onClick={() => run(() => api.del(`/materials/${m.id}`), 'Removed')}>✕</button>
               </div>
@@ -84,6 +97,8 @@ export default function Materials() {
           </form>
         </div>
       </div>
+      {reading && <Suspense fallback={null}><PdfViewer path={`/materials/${reading.m.id}/file`} title={reading.m.name} target="material" refId={reading.m.id} startPage={reading.page}
+        backLink={(n) => `/materials?open=${reading.m.id}&page=${n}`} onClose={() => setReading(null)} /></Suspense>}
     </div>
   );
 }

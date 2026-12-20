@@ -7,6 +7,7 @@ import { Router } from 'express';
 import { syncDue } from '../services/lms.js';
 import { cleanUnsentFiles } from './chatFiles.js';
 import { purgeOldErrors } from '../services/alerts.js';
+import { sendWeeklyBackups } from '../services/backup.js';
 import mongoose from 'mongoose';
 import { config, mailEnabled, pushEnabled } from '../config.js';
 import { User, PushSub } from '../models/index.js';
@@ -28,6 +29,7 @@ publicReminders.post('/run', h(async (req, res) => {
   const lms = await syncDue().catch((err) => ({ lmsError: err.message }));
   await cleanUnsentFiles().catch(() => {});   // pictures picked in a chat but never sent
   await purgeOldErrors().catch(() => {});     // error alerts older than 30 days
+  await sendWeeklyBackups().catch((err) => console.warn('Weekly backups:', err.message));   // for students who asked for one
   res.json({ ok: true, ...reminders, ...lms });
 }));
 

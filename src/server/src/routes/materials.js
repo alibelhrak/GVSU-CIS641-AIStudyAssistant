@@ -1,22 +1,17 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { Router } from 'express';
 import multer from 'multer';
+import { MAX_STORED_FILE, sendStored, storeFiles } from '../services/storage.js';
 import { config } from '../config.js';
 import { Material } from '../models/index.js';
 import { h, HttpError } from '../middleware/error.js';
 import { assertOwnsCourse } from './crud.js';
 import { moveToTrash } from '../services/trash.js';
 
-const upload = multer({
-  storage: multer.diskStorage({
-    destination: config.uploadDir,
-    // Random name on disk; the original name is kept only in the database.
-    filename: (_req, file, cb) => cb(null, crypto.randomUUID() + path.extname(file.originalname).slice(0, 10)),
-  }),
-  limits: { fileSize: 20 * 1024 * 1024, files: 10 },
-});
+// Files are kept in the database (services/storage.js): Render's disk is wiped on every redeploy.
+// Materials uploaded before that still live on the disk (storedName) and are served from there.
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_STORED_FILE, files: 10 } });
 
 const r = Router();
 
@@ -34,25 +29,18 @@ r.post('/link', h(async (req, res) => {
 }));
 
 // Upload files
-r.post('/upload', upload.array('files', 10), h(async (req, res) => {
+r.post('/upload', (req, res, next) => upload.array('files', 10)(req, res, (err) => {
+  if (err?.code === 'LIMIT_FILE_SIZE') return next(new HttpError(413, 'A file is larger than 15 MB. Add big files as a link instead (Google Drive, OneDrive…).'));
+  return next(err);
+}), h(async (req, res) => {
   const files = req.files || [];
-  try {
-    await assertOwnsCourse(req.userId, req.body.course);
-    if (!files.length) throw new HttpError(400, 'Choose at least one file');
-  } catch (err) {
-    // Not allowed: delete what was just saved
-    await Promise.all(files.map((f) => fs.rm(f.path, { force: true })));
-    throw err;
-  }
-  const docs = await Material.insertMany(files.map((f) => ({
-    user: req.userId,
-    course: req.body.course,
-    // keeps names with accents or Arabic letters correct
-    name: Buffer.from(f.originalname, 'latin1').toString('utf8'),
-    kind: 'file',
-    storedName: f.filename,
-    size: f.size,
-    mimeType: f.mimetype,
+  await assertOwnsCourse(req.userId, req.body.course);
+  if (!files.length) throw new HttpError(400, 'Choose at least one file');
+  // keeps names with accents or Arabic letters correct
+  const named = files.map((f) => ({ name: Buffer.from(f.originalname, 'latin1').toString('utf8'), mimeType: f.mimetype, buffer: f.buffer }));
+  const stored = await storeFiles(req.userId, 'material', named);
+  const docs = await Material.insertMany(named.map((f, i) => ({
+    user: req.userId, course: req.body.course, name: f.name, kind: 'file', blob: stored[i]._id, size: f.buffer.length, mimeType: f.mimeType,
   })));
   res.status(201).json(docs);
 }));
@@ -61,7 +49,11 @@ r.post('/upload', upload.array('files', 10), h(async (req, res) => {
 r.get('/:id/file', h(async (req, res) => {
   const m = await Material.findOne({ _id: req.params.id, user: req.userId, kind: 'file' });
   if (!m) throw new HttpError(404, 'File not found');
-  res.download(path.join(config.uploadDir, m.storedName), m.name);
+  if (m.blob) return sendStored(res, m.blob, req.userId, { name: m.name, download: req.query.download !== undefined });
+  const file = path.join(config.uploadDir, path.basename(m.storedName || ''));
+  try { await fs.access(file); } catch { throw new HttpError(410, 'This file was uploaded before files were kept in the database, and the server lost it when it restarted. Upload it again, please.'); }
+  if (req.query.download === undefined && m.mimeType === 'application/pdf') { res.set('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(m.name)}`); return res.sendFile(file); }
+  return res.download(file, m.name);
 }));
 
 // Delete a file or link: it goes to the Trash (the file stays on disk until it is deleted for good)

@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useData } from '../lib/store.jsx';
-import { readFile } from '../lib/fileReaders.js';
+import { SourcePicker, useSource } from '../lib/SourcePicker.jsx';
 import { Icon } from '../icons.jsx';
 
 const GRADES = [
@@ -25,12 +25,8 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 /* ---------------- Making cards with the AI ---------------- */
 function MakeCards({ deck, decks, startNote, onClose, onDone }) {
   const { courses, notify } = useData();
-  const [source, setSource] = useState(startNote ? 'page' : 'page');   // page | file | text
-  const [pages, setPages] = useState(null);
-  const [pageId, setPageId] = useState(startNote || '');
-  const [file, setFile] = useState(null);         // { name, text }
-  const [reading, setReading] = useState(false);
-  const [text, setText] = useState('');
+  const src = useSource(startNote);
+  const [label, setLabel] = useState('');
   const [count, setCount] = useState(15);
   const [focus, setFocus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -38,42 +34,15 @@ function MakeCards({ deck, decks, startNote, onClose, onDone }) {
   const [target, setTarget] = useState(deck?.id || 'new');
   const [title, setTitle] = useState('');
   const [course, setCourse] = useState('');
-  const fileInput = useRef(null);
 
-  useEffect(() => {
-    Promise.all([api.get('/notes').catch(() => []), api.get('/notes/shared').catch(() => [])])
-      .then(([mine, shared]) => setPages([...mine.filter((n) => !n.db), ...shared.map((n) => ({ ...n, title: `${n.title || 'Untitled'}${n.owner ? ` (${n.owner})` : ''}` }))]));
-  }, []);
-  useEffect(() => {
-    const n = pages?.find((p) => p.id === pageId);
-    if (n && !title) setTitle(n.title || 'Untitled');
-  }, [pages, pageId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const pickFile = async (f) => {
-    if (!f) return;
-    setReading(true);
-    try {
-      const [a] = await readFile(f);
-      if (a.type !== 'text') throw new Error(`${f.name} has no text to read (a picture or a scanned PDF).`);
-      setFile({ name: f.name, text: a.text, info: a.info });
-      if (!title) setTitle(f.name.replace(/\.\w+$/, ''));
-    } catch (err) { notify(err.message); } finally { setReading(false); }
-  };
 
   const make = async () => {
     setBusy(true);
     try {
-      let material = text; let name = title;
-      if (source === 'page') {
-        if (!pageId) throw new Error('Choose a page');
-        const n = await api.get(`/notes/${pageId}`);
-        material = n.markdown || n.text || '';
-        name = name || n.title;
-      } else if (source === 'file') {
-        if (!file) throw new Error('Choose a file');
-        material = file.text;
-      }
-      const r = await api.post('/flashcards/generate', { text: material, title: name, count, focus });
+      const m = await src.read();
+      setLabel(m.label);
+      if (!title) setTitle(m.title || src.suggestedTitle);
+      const r = await api.post('/flashcards/generate', { text: m.text, title: m.title, count, focus });
       setCards(r.cards.map((c) => ({ ...c, keep: true })));
     } catch (err) { notify(err.message); } finally { setBusy(false); }
   };
@@ -85,8 +54,7 @@ function MakeCards({ deck, decks, startNote, onClose, onDone }) {
     try {
       let id = target;
       if (target === 'new') {
-        const src = source === 'page' ? `Page: ${pages?.find((p) => p.id === pageId)?.title || ''}` : source === 'file' ? `File: ${file?.name}` : 'Pasted text';
-        id = (await api.post('/flashcards', { title: title || 'New deck', course: course || null, source: src })).id;
+        id = (await api.post('/flashcards', { title: title || 'New deck', course: course || null, source: label })).id;
       }
       try {
         for (let i = 0; i < list.length; i += 200) await api.post(`/flashcards/${id}/cards`, { cards: list.slice(i, i + 200) });
@@ -114,31 +82,7 @@ function MakeCards({ deck, decks, startNote, onClose, onDone }) {
 
         {!cards ? (
           <>
-            <div className="seg fc-src" role="tablist">
-              {[['page', 'note', 'A page'], ['file', 'file', 'A file'], ['text', 'text', 'Paste text']].map(([id, icon, label]) => (
-                <button key={id} type="button" role="tab" aria-selected={source === id} className={source === id ? 'on' : ''} onClick={() => setSource(id)}><Icon name={icon} size={15} /> {label}</button>
-              ))}
-            </div>
-            {source === 'page' && (
-              <label className="fc-field">Page
-                <select value={pageId} onChange={(e) => { setPageId(e.target.value); setTitle(pages.find((p) => p.id === e.target.value)?.title || ''); }}>
-                  <option value="">{pages ? 'Choose a page…' : 'Loading…'}</option>
-                  {(pages || []).map((p) => <option key={p.id} value={p.id}>{p.icon ? `${p.icon} ` : ''}{p.title || 'Untitled'}</option>)}
-                </select>
-              </label>
-            )}
-            {source === 'file' && (
-              <button type="button" className={`fc-drop ${file ? 'has' : ''}`} onClick={() => fileInput.current?.click()}
-                onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pickFile(e.dataTransfer.files[0]); }}>
-                <Icon name={file ? 'file' : 'upload'} size={22} />
-                {reading ? <span>Reading…</span> : file ? <span><b data-no-translate>{file.name}</b><em>{file.info} · {Math.round(file.text.length / 1000)}k characters</em></span>
-                  : <span><b>Choose or drop a file</b><em>PDF, PowerPoint, Word, Excel, text…</em></span>}
-                <input ref={fileInput} type="file" hidden accept=".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.csv,.txt,.md,.rtf,.odt,.odp" onChange={(e) => { pickFile(e.target.files[0]); e.target.value = ''; }} />
-              </button>
-            )}
-            {source === 'text' && (
-              <textarea className="fc-paste" rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste lecture notes, a paper abstract, a chapter…" />
-            )}
+            <SourcePicker src={src} />
             <div className="fc-row">
               <label className="fc-field">How many cards <span className="fc-count">{count}</span>
                 <input type="range" min={5} max={40} step={5} value={count} onChange={(e) => setCount(Number(e.target.value))} />
@@ -150,7 +94,7 @@ function MakeCards({ deck, decks, startNote, onClose, onDone }) {
             <div className="report-actions">
               <span className="muted small">The AI reads the whole thing, so long files take a little longer.</span>
               <span style={{ flex: 1 }} />
-              <button className="btn primary" type="button" onClick={make} disabled={busy || reading || (source === 'text' ? text.trim().length < 40 : source === 'file' ? !file : !pageId)}>
+              <button className="btn primary" type="button" onClick={make} disabled={busy || !src.ready}>
                 {busy ? <><span className="att-spin small" /> Making cards…</> : <><Icon name="spark" size={15} /> Make cards</>}
               </button>
             </div>

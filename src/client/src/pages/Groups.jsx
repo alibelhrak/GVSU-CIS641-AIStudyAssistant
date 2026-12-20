@@ -8,6 +8,8 @@ import { Icon } from '../icons.jsx';
 import { Face } from './NoteShare.jsx';
 import { ChatThread, useChatFeed } from './chatKit.jsx';
 import { ChatComposer } from '../lib/chatFiles.jsx';
+import GroupPolls from './GroupPolls.jsx';
+import GroupBoard from './GroupBoard.jsx';
 import { ReportDialog } from './Report.jsx';
 import GroupMeetings from './GroupMeetings.jsx';
 
@@ -147,6 +149,7 @@ function GroupView({ id }) {
   const navigate = useNavigate();
   const [g, setG] = useState(null);
   const [error, setError] = useState('');
+  const [meetKey, setMeetKey] = useState(0);   // reloads Meetings after a poll schedules one
   const load = useCallback(() => api.get(`/groups/${id}`).then(setG).catch((err) => setError(err.message)), [id]);
   useEffect(() => { load(); const timer = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 20000); return () => clearInterval(timer); }, [load]);
 
@@ -205,7 +208,8 @@ function GroupView({ id }) {
       <div className="group-cols">
         <GroupChat id={id} />
         <div className="group-side">
-          <GroupMeetings g={g} notify={notify} />
+          <GroupMeetings g={g} notify={notify} key={meetKey} />
+          <GroupPolls g={g} onScheduled={() => setMeetKey((k) => k + 1)} />
           <Deadlines g={g} setG={setG} courses={courses} run={run} notify={notify} />
           <section className="panel">
             <h3 className="card-title"><Icon name="note" size={17} /> Shared pages</h3>
@@ -225,6 +229,7 @@ function GroupView({ id }) {
           <Members g={g} setG={setG} notify={notify} />
         </div>
       </div>
+      <GroupBoard g={g} />
     </div>
   );
 }
@@ -248,6 +253,15 @@ function GroupChat({ id }) {
     } catch (err) { notify(err.message); return false; }   // stays in the box to try again
   };
   const removeMsg = async (mid) => { try { await api.del(`/groups/${id}/messages/${mid}`); feed.remove(mid); } catch { /* ignore */ } };
+  // A free video call: the link is posted in the chat for everyone, and opens for you
+  const startCall = async () => {
+    const tab = window.open('about:blank', '_blank');
+    try {
+      const { joinUrl } = await api.post(`/groups/${id}/call`);
+      if (tab) tab.location.href = joinUrl; else window.open(joinUrl, '_blank', 'noopener');
+      feed.refresh?.(); stick.current = true;
+    } catch (err) { tab?.close(); notify(err.message); }
+  };
 
   return (
     <section className="panel group-chat">
@@ -258,7 +272,7 @@ function GroupChat({ id }) {
             : <ChatThread msgs={msgs} reads={reads} onReact={feed.react} canDelete={(m) => m.me} onDelete={(m) => removeMsg(m.id)} onReport={setReporting} />}
       </div>
       {reporting && <ReportDialog kind="message" id={reporting.id} name={`${reporting.user.name}: ${(reporting.text || reporting.files?.[0]?.name || '').slice(0, 80)}`} onClose={() => setReporting(null)} />}
-      <ChatComposer kind="group" chatRef={id} onSend={send} onError={notify} placeholder={t('Message your group…')} />
+      <ChatComposer kind="group" chatRef={id} onSend={send} onError={notify} placeholder={t('Message your group…')} onCall={startCall} />
     </section>
   );
 }

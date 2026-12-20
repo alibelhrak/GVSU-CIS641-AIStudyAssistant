@@ -165,7 +165,7 @@ const touch = () => typeof window !== 'undefined' && window.matchMedia?.('(point
  * onSend(text, fileIds) → true when sent (the box is then cleared). chatRef: the chat's id
  * (for a first private message: the person's id).
  */
-export function ChatComposer({ kind, chatRef, onSend, disabled, placeholder, className = '', inputRef, autoFocus, onError }) {
+export function ChatComposer({ kind, chatRef, onSend, disabled, placeholder, className = '', inputRef, autoFocus, onError, onCall }) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [camera, setCamera] = useState(false);
@@ -209,6 +209,7 @@ export function ChatComposer({ kind, chatRef, onSend, disabled, placeholder, cla
       <div className="cmp-row">
         <button type="button" className="icon-btn att-btn" onClick={() => pick.current?.click()} disabled={disabled} title={t('Attach files or pictures')} aria-label={t('Attach files or pictures')}><Icon name="clip" size={17} /></button>
         <button type="button" className="icon-btn att-btn" onClick={openCamera} disabled={disabled} title={t('Take a photo')} aria-label={t('Take a photo')}><Icon name="camera" size={17} /></button>
+        {onCall && <button type="button" className="icon-btn att-btn" onClick={onCall} disabled={disabled} title={t('Start a video call (free, opens in a new tab)')} aria-label={t('Start a video call')}><Icon name="video" size={17} /></button>}
         <input ref={pick} type="file" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
         <input ref={snap} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
         <textarea ref={box} rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder || t('Message…')} maxLength={2000} aria-label={t('Message')}
@@ -259,6 +260,20 @@ function keepAtBottom(e) {
   if (list && list.scrollHeight - list.scrollTop - list.clientHeight < e.currentTarget.clientHeight + 120) list.scrollTop = list.scrollHeight;
 }
 
+/** Web addresses in a message become links */
+const URL_RX = /(https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])/g;
+export function linkify(text) {
+  const parts = String(text).split(URL_RX);
+  return parts.map((p, i) => (i % 2 ? <a key={i} href={p} target="_blank" rel="noopener noreferrer">{p.length > 60 ? `${p.slice(0, 57)}…` : p}</a> : p));
+}
+
+/** A free video call link (Jitsi Meet) for a chat */
+export function newCallLink(name = 'Chat') {
+  const slug = String(name).normalize('NFKD').replace(/[^\w]+/g, '').slice(0, 24) || 'Chat';
+  const rand = [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `https://meet.jit.si/StudyPilot-${slug}-${rand}`;
+}
+
 // A message of only one to three emoji is shown big, without a bubble
 const JUMBO = /^(?:\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic})*\s*){1,3}$/u;
 
@@ -266,6 +281,7 @@ const JUMBO = /^(?:\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier}|\u200D\
 export function MessageContent({ m }) {
   const [open, setOpen] = useState(null);
   const files = m.files || [];
+  const call = (m.text || '').match(/https:\/\/meet\.jit\.si\/[\w-]+/)?.[0];
   const pics = files.filter((f) => kindOf(f.mimeType) === 'image');
   const rest = files.filter((f) => kindOf(f.mimeType) !== 'image');
   return (
@@ -293,7 +309,8 @@ export function MessageContent({ m }) {
           </a>
         );
       })}
-      {m.text && <div className={`gchat-bubble ${JUMBO.test(m.text) ? 'jumbo' : ''}`} data-no-translate>{m.text}</div>}
+      {m.text && <div className={`gchat-bubble ${JUMBO.test(m.text) ? 'jumbo' : ''}`} data-no-translate>{linkify(m.text)}</div>}
+      {call && <a className="msg-call" href={call} target="_blank" rel="noopener noreferrer"><Icon name="video" size={16} /> {t('Join the video call')}</a>}
       {open !== null && <Lightbox list={pics} start={open} onClose={() => setOpen(null)} />}
     </>
   );

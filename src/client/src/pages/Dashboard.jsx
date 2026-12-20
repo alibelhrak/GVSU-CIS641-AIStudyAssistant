@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ConnectCalendars, useCalendarEvents } from '../lib/lms.jsx';
 import { Tips } from '../lib/tips.jsx';
 import { Icon } from '../icons.jsx';
+import { StudyStreak } from '../lib/focus.jsx';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useData } from '../lib/store.jsx';
@@ -166,6 +167,7 @@ export default function Dashboard() {
             </div>
           </div>
           <LogTime />
+          <StudyStreak />
           <CardsDue />
           <ConnectCalendars compact />
         </div>

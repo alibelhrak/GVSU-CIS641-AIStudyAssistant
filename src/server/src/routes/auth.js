@@ -4,7 +4,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { User, Course, Task, StudySession, StudyLog, Material, Recommendation, Conversation, Note, Folder, Feedback, PushSub, ReminderLog, Group, GroupMessage, Report, GroupMeeting, NoteVersion, NoteMessage, NoteComment, NoteSuggestion, Notification, ChatRead, NoteFile, Contact, DmThread, DirectMessage, CalendarEvent, CalendarLink, ChatFile, Deck, Card } from '../models/index.js';
+import { User, Course, Task, StudySession, StudyLog, Material, Recommendation, Conversation, Note, Folder, Feedback, PushSub, ReminderLog, Group, GroupMessage, Report, GroupMeeting, NoteVersion, NoteMessage, NoteComment, NoteSuggestion, Notification, ChatRead, NoteFile, Contact, DmThread, DirectMessage, CalendarEvent, CalendarLink, ChatFile, Deck, Card, Exam, ExamAttempt, StoredFile, Paper, Highlight, Lecture } from '../models/index.js';
 import { unlink as unlinkZoom } from '../services/zoom.js';
 import { deleteGroups } from './groups.js';
 import { deleteForever } from '../services/trash.js';
@@ -258,8 +258,9 @@ const PREF_VALUES = {
   codeTheme: ['auto', 'github-dark', 'github-light', 'dracula', 'monokai', 'one-dark-pro', 'one-light', 'tokyo-night', 'nord', 'catppuccin-mocha', 'catppuccin-latte', 'night-owl', 'solarized-dark', 'solarized-light', 'rose-pine', 'ayu-dark'],
 };
 r.patch('/me', requireAuth, h(async (req, res) => {
-  const { language, name, prefs, avatar } = req.body || {};
+  const { language, name, prefs, avatar, backupWeekly } = req.body || {};
   const set = {};
+  if (typeof backupWeekly === 'boolean') set['backup.weekly'] = backupWeekly;   // weekly backup by email
   if (language !== undefined) {
     if (!isLang(language)) throw new HttpError(400, 'Unknown language');
     set.language = language;
@@ -285,6 +286,17 @@ r.patch('/me', requireAuth, h(async (req, res) => {
   const user = await User.findByIdAndUpdate(req.userId, { $set: set }, { returnDocument: 'after', runValidators: true });
   if (!user) throw new HttpError(401, 'Account not found');
   res.json({ user });
+}));
+
+// Weekly backup: send one now (to check it works), at most one an hour
+const lastBackup = new Map();
+r.post('/backup', requireAuth, h(async (req, res) => {
+  const last = lastBackup.get(String(req.userId)) || 0;
+  if (Date.now() - last < 3600_000) throw new HttpError(429, 'A backup was just sent. Check your email (and spam folder).');
+  lastBackup.set(String(req.userId), Date.now());
+  const { sendBackup } = await import('../services/backup.js');
+  await sendBackup(req.userId);
+  res.json({ ok: true });
 }));
 
 const checkPassword = async (user, password) => {
@@ -421,7 +433,8 @@ r.delete('/me', requireAuth, h(async (req, res) => {
   const dms = await DmThread.find({ users: me }).select('_id').lean();   // private chats (Messages)
   await DirectMessage.deleteMany({ thread: { $in: dms.map((t) => t._id) } });
   await DmThread.deleteMany({ users: me });
-  await Promise.all([Deck.deleteMany({ user: me }), Card.deleteMany({ user: me })]);   // flashcards
+  await Promise.all([Deck.deleteMany({ user: me }), Card.deleteMany({ user: me }), Exam.deleteMany({ user: me }), ExamAttempt.deleteMany({ user: me }),
+    StoredFile.deleteMany({ user: me }), Paper.deleteMany({ user: me }), Highlight.deleteMany({ user: me }), Lecture.deleteMany({ user: me })]);   // flashcards, practice exams
   await ChatFile.deleteMany({ $or: [{ user: me }, { kind: 'note', ref: { $in: myNotes } }, { kind: 'dm', ref: { $in: dms.map((t) => t._id) } }] });   // pictures and files sent in chats
   await CalendarEvent.deleteMany({ user: me });   // connected calendars
   await CalendarLink.deleteMany({ user: me });

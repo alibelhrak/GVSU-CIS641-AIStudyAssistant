@@ -11,7 +11,7 @@ import { t } from '../lib/i18n.jsx';
 import { Icon } from '../icons.jsx';
 import { Face } from './NoteShare.jsx';
 import { ChatThread, useChatFeed } from './chatKit.jsx';
-import { ChatComposer } from '../lib/chatFiles.jsx';
+import { ChatComposer, newCallLink } from '../lib/chatFiles.jsx';
 import { ReportDialog } from './Report.jsx';
 
 const timeOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -222,7 +222,8 @@ function Conversation({ id, onChanged }) {
           {info.status === 'request' && <p className="note dm-pending">{info.pendingLeft > 0
             ? t('Message request sent. You can send {n} more until they answer.', { n: info.pendingLeft })
             : t('Message request sent. Wait for them to answer before sending more.')}</p>}
-          <ChatComposer kind="dm" chatRef={id} onSend={send} onError={notify} autoFocus className="dm-compose" disabled={!info.canSend || (info.status === 'request' && info.pendingLeft === 0)} />
+          <ChatComposer kind="dm" chatRef={id} onSend={send} onError={notify} autoFocus className="dm-compose" disabled={!info.canSend || (info.status === 'request' && info.pendingLeft === 0)}
+            onCall={async () => { const url = newCallLink(info.person.name.split(' ')[0]); window.open(url, '_blank', 'noopener'); await send(`📹 ${t('I started a video call. Join here:')} ${url}`, []); }} />
         </>
       )}
     </>

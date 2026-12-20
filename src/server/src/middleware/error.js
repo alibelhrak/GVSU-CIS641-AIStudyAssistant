@@ -27,7 +27,7 @@ export function errorHandler(err, req, res, _next) {
   const ours = err instanceof HttpError;   // our own messages are safe to show, even 502/503
   if (status >= 500 && !ours) {
     console.error(err);
-    reportError({ source: 'server', message: err.message || String(err), stack: err.stack, where: `${req.method} ${req.baseUrl || ''}${req.route?.path || req.path || ''}`, status, userId: req.userId });   // emailed to the owner (services/alerts.js)
+    reportError({ source: 'server', message: err.message || String(err), stack: err.stack, where: `${req.method} ${String(req.originalUrl || req.url || '').split('?')[0]}`, status, userId: req.userId });   // emailed to the owner (services/alerts.js)
   }
   res.status(status).json({ error: ours || status < 500 ? err.message : 'Server error', ...(ours ? err.extra : {}) });
 }

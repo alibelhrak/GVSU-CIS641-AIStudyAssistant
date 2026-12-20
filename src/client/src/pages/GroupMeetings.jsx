@@ -69,6 +69,17 @@ export default function GroupMeetings({ g, notify }) {
     } catch (err) { failed(err); } finally { setBusy(false); }
   };
 
+  // A free video call now (Jitsi): posted in the group chat, opens in a new tab
+  const callNow = async () => {
+    const tab = window.open('about:blank', '_blank');
+    setBusy(true);
+    try {
+      const { joinUrl } = await api.post(`/groups/${g.id}/call`);
+      if (tab) tab.location.href = joinUrl; else window.open(joinUrl, '_blank', 'noopener');
+      load();
+    } catch (err) { tab?.close(); notify(err.message); } finally { setBusy(false); }
+  };
+
   const openForm = () => {
     const d = nextHalfHour();
     setForm({ topic: '', date: localDate(d), time: `${pad(d.getHours())}:${pad(d.getMinutes())}`, duration: 60, how: zoom?.enabled ? 'zoom' : 'link', link: '' });
@@ -114,6 +125,7 @@ export default function GroupMeetings({ g, notify }) {
         <h3 className="card-title"><Icon name="video" size={17} /> Meetings</h3>
         {!form && (
           <div className="meet-top-actions">
+            <button className={`btn sm ${zoomOn ? 'ghost' : 'primary'}`} type="button" onClick={callNow} disabled={busy} title={t('A free video call (Jitsi Meet), no account needed to join')}><Icon name="video" size={14} /> {t('Video call')}</button>
             {zoomOn && <button className="btn sm primary" type="button" onClick={startNow} disabled={busy}><Icon name="video" size={14} /> Start Zoom</button>}
             <button className="btn sm ghost" type="button" onClick={openForm}><Icon name="calendar" size={14} /> Schedule</button>
           </div>
@@ -173,7 +185,7 @@ export default function GroupMeetings({ g, notify }) {
         <div className="meets">
           {meetings.map((m) => (
             <div key={m.id} className={`meet ${m.status}`}>
-              <span className={`meet-icon ${m.provider}`} aria-hidden="true"><Icon name={m.provider === 'zoom' ? 'video' : 'link'} size={15} /></span>
+              <span className={`meet-icon ${m.provider}`} aria-hidden="true"><Icon name={m.provider === 'link' ? 'link' : 'video'} size={15} /></span>
               <div className="meet-text">
                 <b data-no-translate>{m.topic}</b>
                 <span className="muted">

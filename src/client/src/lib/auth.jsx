@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
+import { clearCopies } from './offline.js';
 import { api, getToken, setToken, setUnauthorizedHandler } from './api.js';
 
 const AuthContext = createContext(null);
@@ -8,7 +9,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
 
-  const signOut = () => { setToken(null); setUser(null); };
+  const signOut = () => { setToken(null); setUser(null); clearCopies(); };   // the offline copies go too (shared computers)
 
   // On page load: if a token is saved, ask the server who it belongs to
   useEffect(() => {

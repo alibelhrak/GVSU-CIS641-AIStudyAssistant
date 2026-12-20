@@ -5,7 +5,7 @@
  */
 import { Router } from 'express';
 import mongoose from 'mongoose';
-import { Group, GroupMeeting, GroupMessage, GroupTask, Note, User, TASK_TYPES, ChatRead, ChatFile } from '../models/index.js';
+import { Group, GroupMeeting, GroupMessage, GroupTask, Note, User, TASK_TYPES, ChatRead, ChatFile, GroupPoll, BoardCard } from '../models/index.js';
 import { listMessages, messageView, toggleReaction } from '../services/chat.js';
 import { notifyGroupInvited, notifyInviteAnswered, notifyMeeting, notifyMeetingCancelled } from '../services/invites.js';
 import { calendarLinks, meetingIcs } from '../services/calendar.js';
@@ -151,6 +151,8 @@ export async function deleteGroups(ids) {
     ChatFile.deleteMany({ kind: 'group', ref: { $in: ids } }),
     GroupTask.deleteMany({ group: { $in: ids } }),
     GroupMeeting.deleteMany({ group: { $in: ids } }),
+    GroupPoll.deleteMany({ group: { $in: ids } }),
+    BoardCard.deleteMany({ group: { $in: ids } }),
     (async () => {   // forget the groups on the pages shared with them
       const gone = new Set(ids.map(String));
       for (const n of await Note.find({ groups: { $in: ids } }).select('groups').lean()) {

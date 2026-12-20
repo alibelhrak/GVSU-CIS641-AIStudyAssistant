@@ -201,6 +201,7 @@ function Account() {
       <SessionsRow />
       <h3 className="set-h">Your data</h3>
       <ExportRow />
+      <BackupRow />
       <h3 className="set-h danger">Delete account</h3>
       <div className="set-danger"><DeleteAccount /></div>
     </>
@@ -553,6 +554,35 @@ function ExportRow() {
         {state?.error && <p className="export-err">{state.error}</p>}
       </div>
       <button className="btn" type="button" onClick={run} disabled={busy}><Icon name="download" size={15} /> {busy ? 'Preparing…' : 'Download .zip'}</button>
+    </div>
+  );
+}
+
+/** Weekly backup by email (a .zip of pages, flashcards and plans; services/backup.js) */
+function BackupRow() {
+  const { user, setUser } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const on = Boolean(user.backup?.weekly);
+  const toggle = async () => {
+    setBusy(true); setMsg('');
+    try { const r = await api.patch('/auth/me', { backupWeekly: !on }); setUser(r.user); setMsg(!on ? 'On. The first backup arrives within the hour.' : 'Off.'); } catch (err) { setMsg(err.message); } finally { setBusy(false); }
+  };
+  const now = async () => {
+    setBusy(true); setMsg('');
+    try { await api.post('/auth/backup'); setMsg(`Sent to ${user.email}. Check your inbox (and spam folder).`); } catch (err) { setMsg(err.message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="set-row export-row">
+      <div>
+        <b>Email me a backup every week</b>
+        <p className="muted small">A .zip with your pages (Markdown), flashcards, courses and assignments, sent to <span data-no-translate>{user.email}</span> once a week.{user.backup?.lastAt ? ` Last one: ${new Date(user.backup.lastAt).toLocaleDateString()}.` : ''}</p>
+        {msg && <p className="export-done">{msg}</p>}
+      </div>
+      <div className="backup-actions">
+        <button type="button" role="switch" aria-checked={on} aria-label="Weekly backup by email" className={`toggle ${on ? 'on' : ''}`} onClick={toggle} disabled={busy}><span /></button>
+        <button className="btn ghost sm" type="button" onClick={now} disabled={busy}>Send one now</button>
+      </div>
     </div>
   );
 }

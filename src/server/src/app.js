@@ -17,6 +17,7 @@ import conversationRoutes from './routes/conversations.js';
 import noteRoutes from './routes/notes.js';
 import folderRoutes from './routes/folders.js';
 import trashRoutes from './routes/trash.js';
+import groupExtraRoutes from './routes/groupExtras.js';
 import groupRoutes from './routes/groups.js';
 import publicRoutes from './routes/public.js';
 import reportRoutes from './routes/reports.js';
@@ -26,6 +27,10 @@ import searchRoutes from './routes/search.js';
 import notificationRoutes from './routes/notifications.js';
 import reminderRoutes, { publicReminders } from './routes/reminders.js';
 import clientErrorRoutes from './routes/clientErrors.js';
+import paperRoutes from './routes/papers.js';
+import highlightRoutes from './routes/highlights.js';
+import lectureRoutes from './routes/lectures.js';
+import examRoutes from './routes/exams.js';
 import flashcardRoutes from './routes/flashcards.js';
 import noteFileRoutes, { publicNoteFiles } from './routes/noteFiles.js';
 import chatFileRoutes, { publicChatFiles } from './routes/chatFiles.js';
@@ -63,6 +68,7 @@ export function createApp() {
   app.use('/api/notes', noteRoutes);
   app.use('/api/folders', folderRoutes);
   app.use('/api/trash', trashRoutes);
+  app.use('/api/groups/:id', groupExtraRoutes);   // meeting polls, project board, video call now
   app.use('/api/groups', groupRoutes);
   app.use('/api/people', peopleRoutes);           // profiles, suggestions and contacts
   app.use('/api/messages', messageRoutes);        // private chats between two people
@@ -72,7 +78,11 @@ export function createApp() {
   app.use('/api/search', searchRoutes);
   app.use('/api/notifications', notificationRoutes);   // the 🔔 inbox          // Quick Find (Ctrl+K)            // link previews for Web bookmark blocks
   app.use('/api/reminders', reminderRoutes);
-  app.use('/api/flashcards', flashcardRoutes);      // flashcard decks and spaced-repetition reviews
+  app.use('/api/flashcards', flashcardRoutes);
+  app.use('/api/exams', examRoutes);
+  app.use('/api/papers', paperRoutes);              // paper library: DOI/arXiv/PDF, citations, Ask AI over papers
+  app.use('/api/highlights', highlightRoutes);      // highlights in PDFs (materials and papers)
+  app.use('/api/lectures', lectureRoutes);          // lecture recordings → transcript → notes                // practice exams written by the AI, graded, with weak topics      // flashcard decks and spaced-repetition reviews
 
   // Online (Render): also serve the built React app from client/dist.
   // Every address that is not /api gets index.html, so React Router can show the right page.

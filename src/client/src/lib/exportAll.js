@@ -192,7 +192,7 @@ export async function exportEverything(onStep = () => {}) {
   for (let i = 0; i < files.length; i += 1) {
     step(`Material files ${i + 1} of ${files.length}…`, i, files.length);
     try {
-      const blob = await fetchBlob(`/api/materials/${files[i].id}/download`);
+      const blob = await fetchBlob(`/api/materials/${files[i].id}/file?download`);
       if (blob) { zip.file(`materials/${safe(courseName.get(files[i].course) || 'No course')}/${safe(files[i].name, 120)}`, blob); summary.files += 1; }
       else summary.skipped.push(`Material file: ${files[i].name}`);
     } catch { summary.skipped.push(`Material file: ${files[i].name}`); }
