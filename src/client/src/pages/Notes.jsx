@@ -34,6 +34,7 @@ import { useTheme } from '../lib/theme.jsx';
 import { useResizable } from '../lib/resize.jsx';
 import { useLive, colorFor } from '../lib/live.js';
 import { useAuth } from '../lib/auth.jsx';
+import { saveDraft, readDraft, dropDraft } from '../lib/drafts.js';
 import { ShareDialog, Presence } from './NoteShare.jsx';
 import { ReportDialog } from './Report.jsx';
 import { Icon } from '../icons.jsx';
@@ -1128,34 +1129,93 @@ export default function Notes() {
   const timer = useRef();
 
   // ---------- Saving (a short moment after you stop typing) ----------
+  // A change is never thrown away: until the server has it, it stays waiting here and in a backup on
+  // this computer (lib/drafts.js), and a save that fails is tried again (Wi-Fi back, server awake…).
+  const { user: me } = useAuth();
+  const meId = me?.id;
+  const failed = useRef({ tries: 0, timer: 0 });
+  const [saveError, setSaveError] = useState('');
+  const inFlight = useRef(null);   // the save being sent: { id, body }
   const flush = async () => {
     clearTimeout(timer.current);
+    if (inFlight.current) return;   // one at a time; the next starts when it ends
     const { id: noteId, body } = pending.current;
     if (!noteId || !Object.keys(body).length) return;
     pending.current = { id: noteId, body: {} };
+    inFlight.current = { id: noteId, body };
     try {
       const meta = await api.patch(`/notes/${noteId}`, body);
+      inFlight.current = null;
       setNotes((ns) => ns && ns.map((n) => (n.id === noteId ? { ...n, ...meta } : n)));
+      clearTimeout(failed.current.timer); failed.current.tries = 0; failed.current.shown = ''; setSaveError('');
+      if (pending.current.id === noteId && Object.keys(pending.current.body).length) { flush(); return; }   // typed while saving
+      dropDraft(meId, noteId);
       setStatus('saved');
     } catch (err) {
-      setStatus('error');
+      inFlight.current = null;
+      // put the change back (newer typing wins), so nothing is lost
+      if (!pending.current.id || pending.current.id === noteId) pending.current = { id: noteId, body: { ...body, ...pending.current.body } };
+      else saveDraft(meId, noteId, body);
       if (err.status === 423) setCurrent((c) => (c && c.id === noteId ? { ...c, locked: true } : c));   // the owner locked it meanwhile
-      notify(err.message);
+      const retry = !err.status || err.status >= 500 || err.status === 408 || err.status === 429;
+      const reason = !err.status ? 'No connection. Your changes are kept on this computer and will save when you are back online.' : err.message;
+      setSaveError(reason);
+      setStatus('error');
+      if (failed.current.shown !== reason) { failed.current.shown = reason; notify(retry ? reason : `Not saved: ${err.message}`); }
+      if (retry) {
+        failed.current.tries += 1;
+        clearTimeout(failed.current.timer);
+        failed.current.timer = setTimeout(flush, Math.min(3000 * 2 ** (failed.current.tries - 1), 30000));
+      }
     }
   };
   const queue = (noteId, patch, now = false) => {
     if (pending.current.id && pending.current.id !== noteId) flush();
     pending.current = { id: noteId, body: { ...pending.current.body, ...patch } };
-    setStatus('saving');
+    saveDraft(meId, noteId, pending.current.body);
+    setStatus((s) => (s === 'error' ? 'error' : 'saving'));
     clearTimeout(timer.current);
     timer.current = setTimeout(flush, now ? 0 : 700);
   };
+  const unsaved = () => Boolean(inFlight.current || Object.keys(pending.current.body).length);
   useEffect(() => {
-    const away = () => { if (document.visibilityState === 'hidden') flush(); };
+    const away = () => { if (document.visibilityState === 'hidden') flush(); else if (failed.current.tries) flush(); };
+    const leave = (e) => { flush(); if (unsaved()) { e.preventDefault(); e.returnValue = ''; } };   // "Leave site? Changes may not be saved"
+    const online = () => flush();
     document.addEventListener('visibilitychange', away);
-    window.addEventListener('beforeunload', flush);
-    return () => { document.removeEventListener('visibilitychange', away); window.removeEventListener('beforeunload', flush); flush(); };
+    window.addEventListener('beforeunload', leave);
+    window.addEventListener('online', online);
+    return () => {
+      document.removeEventListener('visibilitychange', away); window.removeEventListener('beforeunload', leave); window.removeEventListener('online', online);
+      clearTimeout(failed.current.timer); flush();
+    };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Changes kept on this computer that never reached the server: offer them back
+  const [draft, setDraft] = useState(null);   // { noteId, body, at }
+  useEffect(() => {
+    setDraft(null);
+    if (!current?.id || !current.content) return undefined;
+    let stop = false;
+    const noteId = current.id;
+    readDraft(meId, noteId).then((d) => {
+      if (stop || !d?.body || pending.current.id === noteId) return;
+      const differs = Object.entries(d.body).some(([k, v]) => JSON.stringify(v) !== JSON.stringify(current[k]));
+      if (d.at > new Date(current.updatedAt).getTime() - 5000 && differs) setDraft({ noteId, ...d });
+      else dropDraft(meId, noteId);
+    });
+    return () => { stop = true; };
+  }, [current?.id, Boolean(current?.content)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const restoreDraft = () => {
+    const d = draft;
+    setDraft(null);
+    if (!d || d.noteId !== current?.id) return;
+    const { content, ...rest } = d.body;
+    if (content && editorRef.current) editorRef.current.replaceBlocks(editorRef.current.document, content);   // goes through the editor (also on a shared page)
+    if (Object.keys(rest).length) { setCurrent((c) => ({ ...c, ...rest })); queue(d.noteId, rest, true); }
+    else if (content) queue(d.noteId, { content }, true);
+  };
+  const discardDraft = () => { if (draft) dropDraft(meId, draft.noteId); setDraft(null); };
 
   // ---------- Loading ----------
   const loadList = useCallback(() => Promise.all([
@@ -1674,7 +1734,7 @@ export default function Notes() {
             <div className="notes-tools">
               <span className={`save-state ${status}`} key={status}>
                 {status === 'saving' ? <><i className="save-dot" />Saving…</> : status === 'saved' ? <><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path className="save-check" d="M2.5 6.5l2.2 2.2L9.5 3.8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>Saved</>
-                  : status === 'error' ? 'Not saved' : `Edited ${ago(current.updatedAt)}`}
+                  : status === 'error' ? <>Not saved <button type="button" className="save-retry" title={saveError} onClick={() => { clearTimeout(failed.current.timer); flush(); }}>Try again</button></> : `Edited ${ago(current.updatedAt)}`}
               </span>
               {liveOn && <Presence people={people} />}
               {owner ? (
@@ -1812,6 +1872,14 @@ export default function Notes() {
                 <DatabaseView key={current.id} note={current} canEdit={!frozen} notify={notify} onOpen={open} onReady={onDbReady} />
               ) : (<>
               <Backlinks id={current.id} onOpen={open} />
+              {draft && draft.noteId === current.id && (
+                <div className="draft-banner" role="alert">
+                  <Icon name="history" size={16} />
+                  <span>Changes you made {ago(new Date(draft.at).toISOString())} didn’t reach the server. They were kept on this computer.</span>
+                  <button type="button" className="btn primary sm" onClick={restoreDraft}>Bring them back</button>
+                  <button type="button" className="btn ghost sm" onClick={discardDraft}>Discard</button>
+                </div>
+              )}
               <NoteEditor key={suggesting ? 'suggest' : liveOn ? 'live' : 'solo'} note={suggesting ? { ...current, content: suggesting.content, markdown: '' } : current} dark={dark} onAi={openAi}
                 onComment={frozen || suggesting ? undefined : (draft) => openComments(null, draft)}
                 onNewDatabase={owner && !frozen && !suggesting && !current.database ? dbFromSlash : undefined}

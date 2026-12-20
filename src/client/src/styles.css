@@ -1548,3 +1548,11 @@ html[data-theme=dark] .cm.them .gchat-bubble{background:color-mix(in srgb,var(--
 .dm-scroll{padding:12px 26px 18px}
 .dm-head{padding:10px 18px}
 @media (max-width:760px){.dm-scroll{padding:8px 12px 14px}.cm-body{max-width:82%}}
+
+/* ---------- Saving problems on a page ---------- */
+.save-state.error{color:var(--crit)}
+.save-retry{border:0;background:none;color:var(--accent);font:inherit;font-weight:600;cursor:pointer;padding:0 0 0 6px;text-decoration:underline}
+.draft-banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 auto 16px;max-width:var(--page-w,760px);padding:10px 14px;border-radius:12px;
+  background:color-mix(in srgb,var(--warn,#d97706) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--warn,#d97706) 40%,var(--line));font-size:.88rem}
+.draft-banner > span{flex:1;min-width:220px}
+.draft-banner .btn.sm{padding:5px 11px;font-size:.82rem}
