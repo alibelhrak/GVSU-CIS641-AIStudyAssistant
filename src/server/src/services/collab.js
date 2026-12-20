@@ -21,7 +21,7 @@ import { noteAccess, canEdit, isShared } from './access.js';
 
 const MESSAGE_SYNC = 0;
 const MESSAGE_AWARENESS = 1;
-const MAX_MESSAGE = 4 * 1024 * 1024;   // pictures in a page can make big changes
+const MAX_MESSAGE = 32 * 1024 * 1024;  // pictures in a page can make big changes (a change that is too big would never reach the others)
 const rooms = new Map();                // noteId -> room
 
 function roomFor(noteId) {

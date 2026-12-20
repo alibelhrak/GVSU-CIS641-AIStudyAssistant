@@ -510,6 +510,17 @@ function useCodeTheme(theme) {
   }
 }
 
+/** The words of a page (to compare two copies of it) */
+const blocksText = (blocks) => {
+  let out = '';
+  const walk = (list) => list.forEach((b) => {
+    if (Array.isArray(b.content)) out += b.content.map((c) => c.text || (c.content || []).map((x) => x.text || '').join('')).join('') + ' ';
+    else if (b.content?.rows) out += JSON.stringify(b.content.rows).replace(/"[a-z]+":|[{}[\],"]/g, ' ');
+    if (b.children?.length) walk(b.children);
+  });
+  walk(blocks);
+  return out.replace(/\s+/g, ' ').trim();
+};
 const isBlank = (doc) => doc.length === 0 || (doc.length === 1 && doc[0].type === 'paragraph' && !doc[0].content?.length && !doc[0].children?.length);
 
 function NoteEditor({ note, dark, onChange, onReady, onAi, onComment, onNewDatabase, liveOn = false, readOnly = false, onPeople, onRemoteMeta, liveApi, onLiveFail }) {
@@ -548,7 +559,16 @@ function NoteEditor({ note, dark, onChange, onReady, onAi, onComment, onNewDatab
     let stop = false;
     ready.current = false;
     (async () => {
-      if (!isBlank(editor.document)) { ready.current = true; return; }
+      if (!isBlank(editor.document)) {
+        // The shared copy is far smaller than the saved page (a change that never reached the others):
+        // the saved page wins, so an out-of-date copy can't be typed over and saved
+        const saved = blocksText(note.content || []).length;
+        if (!readOnly && saved >= 200 && blocksText(editor.document).length < saved * 0.6) {
+          editor.replaceBlocks(editor.document, note.content);
+          notify('This shared page was out of date here. The saved version was loaded.');
+        }
+        ready.current = true; return;
+      }
       const { seed } = readOnly ? { seed: false } : await api.post(`/notes/${note.id}/collab/seed`).catch(() => ({ seed: false }));
       if (stop) return;
       if (seed) {
@@ -575,6 +595,17 @@ function NoteEditor({ note, dark, onChange, onReady, onAi, onComment, onNewDatab
     return () => { meta.unobserve(watch); if (liveApi) liveApi.current = null; };
   }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
   const waiting = liveOn && (!live || liveStatus !== 'synced');
+  // Shared pages: this browser saves only the changes made here (typing, pasting, restoring…).
+  // A copy received from the others is never saved by just opening the page, so an out-of-date
+  // copy can't replace the saved page.
+  const liveSynced = liveStatus === 'synced';
+  useEffect(() => {
+    if (!liveOn || readOnly) return undefined;
+    return editor.onChange(() => {
+      if (!ready.current) { if (!isBlank(editor.document) && liveSynced) ready.current = true; else return; }
+      onChange(editor.document); scheduleAI(); moveSoon();
+    }, false);
+  }, [editor, liveOn, readOnly, liveSynced]); // eslint-disable-line react-hooks/exhaustive-deps
   // Pictures kept inside the page text make it too big to save: store them as files instead
   const moveTimer = useRef(0);
   const moveSoon = () => {
@@ -764,8 +795,7 @@ function NoteEditor({ note, dark, onChange, onReady, onAi, onComment, onNewDatab
     <BlockNoteView editor={editor} theme={dark ? { dark: EDITOR_THEME, light: EDITOR_THEME } : EDITOR_THEME} editable={!readOnly} className={waiting ? 'live-hidden' : ''}
       data-color-scheme={dark ? 'dark' : 'light'} onChange={() => {
         latest.current = editor.document;
-        if (readOnly) return;
-        if (liveOn && !ready.current) { if (!isBlank(editor.document) && liveStatus === 'synced') ready.current = true; else return; }
+        if (readOnly || liveOn) return;   // shared pages: saved below, only for changes typed here
         onChange(editor.document); scheduleAI(); moveSoon();
       }}
       slashMenu={false} formattingToolbar={false} linkToolbar={false}>
