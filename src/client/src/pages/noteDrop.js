@@ -66,19 +66,63 @@ async function pictureDataUrl(file) {
   return canvas.toDataURL('image/jpeg', 0.85);
 }
 
-/** BlockNote's upload: returns the address the block shows. Pictures stay in the page; other files are stored with it. */
+/** A picture made smaller (longest side 1600 px, JPEG) before it is stored */
+async function smallerPicture(file) {
+  const url = await pictureDataUrl(file);
+  const blob = await (await fetch(url)).blob();
+  return blob.size < file.size || file.size > 1.5 * 1048576 ? new File([blob], (file.name || 'picture').replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+}
+
+async function store(noteId, file) {
+  if (file.size > 10 * 1048576) throw new Error(`${file.name} is larger than 10 MB. Put big files in Materials and link them here.`);
+  const form = new FormData();
+  form.append('note', noteId);
+  form.append('file', file, file.name);
+  const { url } = await api.post('/note-files', form);
+  return url;
+}
+
+/**
+ * BlockNote's upload: returns the address the block shows. Every file, pictures included, is stored
+ * next to the page and the page keeps only its link (a picture kept inside the page made big pages
+ * too large to save).
+ */
 export function makeUploader(noteId) {
   return async (file) => {
-    if (file.type.startsWith('image/') && file.type !== 'image/svg+xml') {
-      try { return await pictureDataUrl(file); } catch (err) { if (/15 MB/.test(err.message)) throw err; /* a picture the browser can't open: store it as a file */ }
+    if (file.type.startsWith('image/') && !/svg|gif/.test(file.type)) {
+      try { file = await smallerPicture(file); } catch (err) { if (/15 MB/.test(err.message)) throw err; /* a picture the browser can't open: store it as it is */ }
     }
-    if (file.size > 10 * 1048576) throw new Error(`${file.name} is larger than 10 MB. Put big files in Materials and link them here.`);
-    const form = new FormData();
-    form.append('note', noteId);
-    form.append('file', file, file.name);
-    const { url } = await api.post('/note-files', form);
-    return url;
+    return store(noteId, file);
   };
+}
+
+/**
+ * Pictures and files kept inside the page as "data:" text (pasted from another document, or added
+ * before pictures were stored as files) are moved out: each is stored next to the page and its block
+ * gets the link instead. Returns how many were moved.
+ */
+const moving = new Set();
+export async function moveInlineFiles(editor, noteId) {
+  const found = [];
+  const walk = (blocks) => blocks.forEach((b) => {
+    const url = b.props?.url;
+    if (typeof url === 'string' && url.startsWith('data:') && !moving.has(b.id)) found.push(b);
+    if (b.children?.length) walk(b.children);
+  });
+  walk(editor.document);
+  let moved = 0;
+  for (const b of found) {
+    moving.add(b.id);
+    try {
+      const blob = await (await fetch(b.props.url)).blob();
+      const ext = (blob.type.split('/')[1] || 'bin').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '');
+      let file = new File([blob], b.props.name || `${b.type === 'image' ? 'picture' : 'file'}.${ext}`, { type: blob.type });
+      if (file.type.startsWith('image/') && !/svg|gif/.test(file.type)) file = await smallerPicture(file).catch(() => file);
+      const url = await store(noteId, file);
+      if (editor.getBlock(b.id)?.props?.url === b.props.url) { editor.updateBlock(b.id, { props: { url } }); moved += 1; }
+    } catch { /* try again on the next change */ } finally { moving.delete(b.id); }
+  }
+  return moved;
 }
 
 /** The block for a stored file: picture, video, audio or a file to open */

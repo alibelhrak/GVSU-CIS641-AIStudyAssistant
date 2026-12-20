@@ -29,7 +29,7 @@ import { api, getToken } from '../lib/api.js';
 import { canRun, runCode } from '../lib/runCode.js';
 import { codeGhostExtension, handleCodeKey, hideGhost, showGhost, suggestionRequest } from '../lib/codeEditing.js';
 import { useData } from '../lib/store.jsx';
-import { makeUploader, goesIntoPage, insertFiles, pickFiles } from './noteDrop.js';
+import { makeUploader, goesIntoPage, insertFiles, pickFiles, moveInlineFiles } from './noteDrop.js';
 import { useTheme } from '../lib/theme.jsx';
 import { useResizable } from '../lib/resize.jsx';
 import { useLive, colorFor } from '../lib/live.js';
@@ -575,6 +575,16 @@ function NoteEditor({ note, dark, onChange, onReady, onAi, onComment, onNewDatab
     return () => { meta.unobserve(watch); if (liveApi) liveApi.current = null; };
   }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
   const waiting = liveOn && (!live || liveStatus !== 'synced');
+  // Pictures kept inside the page text make it too big to save: store them as files instead
+  const moveTimer = useRef(0);
+  const moveSoon = () => {
+    if (readOnly) return;
+    clearTimeout(moveTimer.current);
+    moveTimer.current = setTimeout(() => {
+      moveInlineFiles(editor, note.id).then((n) => { if (n) notify(n === 1 ? 'A picture in this page was stored as a file so the page can save.' : `${n} pictures in this page were stored as files so the page can save.`); });
+    }, 600);
+  };
+  useEffect(() => { if (!waiting) moveSoon(); return () => clearTimeout(moveTimer.current); }, [waiting, editor]); // eslint-disable-line react-hooks/exhaustive-deps
   const theme = codeThemeInfo(codeTheme);
 
   // ---- AI code suggestions (grey ghost text after a short pause, like VS Code) ----
@@ -756,7 +766,7 @@ function NoteEditor({ note, dark, onChange, onReady, onAi, onComment, onNewDatab
         latest.current = editor.document;
         if (readOnly) return;
         if (liveOn && !ready.current) { if (!isBlank(editor.document) && liveStatus === 'synced') ready.current = true; else return; }
-        onChange(editor.document); scheduleAI();
+        onChange(editor.document); scheduleAI(); moveSoon();
       }}
       slashMenu={false} formattingToolbar={false} linkToolbar={false}>
       <LinkToolbarController linkToolbar={NoteLinkToolbar} floatingUIOptions={LINK_TOOLBAR_POSITION} />
