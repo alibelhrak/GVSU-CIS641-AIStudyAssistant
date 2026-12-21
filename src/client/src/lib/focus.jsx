@@ -10,6 +10,7 @@ import { api } from './api.js';
 import { useData } from './store.jsx';
 import { todayIso } from './dates.js';
 import { Icon } from '../icons.jsx';
+import FocusFull from './focusFull.jsx';
 
 const KEY = 'sa-focus';
 const PRESETS = [
@@ -48,6 +49,7 @@ export function FocusProvider({ children }) {
   const [st, setSt] = useState(read);
   const [now, setNow] = useState(Date.now());
   const [panel, setPanel] = useState(false);
+  const [full, setFull] = useState(false);   // the big full-screen clock (focusFull.jsx)
   const stRef = useRef(st);
   const save = useCallback((next) => { stRef.current = next; setSt(next); try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* full */ } }, []);
   const preset = PRESETS.find((p) => p.id === st.preset) || PRESETS[0];
@@ -131,7 +133,7 @@ export function FocusProvider({ children }) {
   return (
     <FocusCtx.Provider value={{ open: () => setPanel(true), running, phase: st.phase }}>
       {children}
-      {running && createPortal(
+      {running && !full && createPortal(
         <div className={`focus-pill ${st.phase}`} style={{ '--c': course?.color || 'var(--accent)', '--p': st.phase === 'ready' ? 1 : 1 - left / totalMs }}>
           <button type="button" className="focus-ring" onClick={() => setPanel(true)} aria-label="Open focus timer">
             <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" /><circle cx="18" cy="18" r="15.5" className="arc" /></svg>
@@ -145,8 +147,19 @@ export function FocusProvider({ children }) {
             : st.phase === 'break' ? <button type="button" className="icon-btn" onClick={skip} title="Skip break" aria-label="Skip break"><Icon name="play" size={15} /></button>
               : st.pausedLeft !== null ? <button type="button" className="icon-btn" onClick={resume} title="Resume" aria-label="Resume"><Icon name="play" size={15} /></button>
                 : <button type="button" className="icon-btn" onClick={pause} title="Pause" aria-label="Pause"><Icon name="stop" size={14} /></button>}
+          <button type="button" className="icon-btn" onClick={() => setFull(true)} title="Full screen" aria-label="Full screen"><Icon name="expand" size={14} /></button>
           <button type="button" className="icon-btn" onClick={stop} title="Stop (the minutes so far are logged)" aria-label="Stop"><Icon name="close" size={14} /></button>
         </div>, document.body)}
+      {full && (
+        <FocusFull
+          left={st.phase === 'idle' ? preset.focus * 60000 : st.phase === 'ready' ? 0 : left}
+          total={st.phase === 'idle' ? preset.focus * 60000 : totalMs}
+          phase={st.phase} paused={st.pausedLeft !== null} round={st.round} color={course?.color} presetLabel={preset.label}
+          label={st.phase === 'break' ? 'Stand up, stretch, drink some water' : st.phase === 'ready' ? 'Ready for the next round?' : course ? `${course.code} · ${course.name}` : 'Focus time'}
+          sub={st.phase === 'focus' && task ? task.title : ''}
+          onPause={pause} onResume={resume} onSkip={skip} onStart={() => start()} onStop={() => { stop(); setFull(false); }} onClose={() => setFull(false)}
+        />
+      )}
       {panel && createPortal(
         <div className="install-overlay" onClick={() => setPanel(false)} role="presentation">
           <div className="rem-card focus-card" role="dialog" aria-modal="true" aria-labelledby="focus-title" onClick={(e) => e.stopPropagation()}>
@@ -178,6 +191,7 @@ export function FocusProvider({ children }) {
             <div className="report-actions">
               <span className="muted small">{Object.keys(st.pending || {}).length ? `${Math.round(Object.values(st.pending).reduce((a, b) => a + b, 0))} min waiting to be logged (logged from 15 min).` : `A ${preset.long}-minute break after every 4 rounds.`}</span>
               <span style={{ flex: 1 }} />
+              <button className="btn ghost" type="button" onClick={() => { setPanel(false); setFull(true); }}><Icon name="expand" size={14} /> Full screen</button>
               {running && <button className="btn ghost" type="button" onClick={() => { stop(); setPanel(false); }}>Stop</button>}
               {st.phase !== 'focus' && <button className="btn primary" type="button" onClick={() => start()}><Icon name="play" size={15} /> {st.phase === 'ready' || st.phase === 'break' ? `Start round ${st.phase === 'break' ? st.round + 1 : st.round}` : 'Start focusing'}</button>}
             </div>
