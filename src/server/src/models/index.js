@@ -695,3 +695,32 @@ export const PaperChat = model('PaperChat', new Schema({
   papers: [{ type: Schema.Types.ObjectId, ref: 'Paper' }],
   messages: { type: [{ _id: false, role: { type: String, enum: ['user', 'ai'] }, text: String, cites: { type: [{ _id: false, n: Number, paper: String, page: Number, quote: String }], default: [] }, at: Date }], default: [] },
 }, opts).index({ user: 1, key: 1 }, { unique: true }));
+
+/**
+ * Connecting Claude, ChatGPT or another AI app (MCP, routes/oauth.js and routes/mcp.js).
+ * An app registers itself (OAuthClient); a student's "Allow" creates a grant, which holds a one-time code
+ * and then a refresh token (both stored hashed). Removing the grant disconnects the app.
+ */
+export const OAuthClient = model('OAuthClient', new Schema({
+  clientId: { type: String, required: true, unique: true },
+  secretHash: { type: String, default: '' },          // empty for public clients (PKCE only)
+  name: { type: String, default: '', maxlength: 100 },
+  uri: { type: String, default: '', maxlength: 300 },
+  redirectUris: { type: [String], default: [] },
+  lastUsedAt: { type: Date, default: null },
+}, opts));
+
+export const OAuthGrant = model('OAuthGrant', new Schema({
+  user: ref('User'),
+  client: { type: String, required: true },           // OAuthClient.clientId
+  clientName: { type: String, default: '', maxlength: 100 },
+  scope: { type: String, default: 'read' },           // "read" or "read write"
+  v: { type: Number, default: 0 },                    // the account's session version when allowed
+  codeHash: { type: String, default: null },
+  usedCode: { type: String, default: null, index: true },   // the code already exchanged: if it comes back, the connection is cut
+  codeExpires: { type: Date, default: null },
+  challenge: { type: String, default: '' },           // PKCE S256
+  redirectUri: { type: String, default: '' },
+  refreshHash: { type: String, default: null, index: true },
+  lastUsedAt: { type: Date, default: null },
+}, opts).index({ codeHash: 1 }).index({ user: 1 }));

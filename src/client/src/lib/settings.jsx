@@ -349,6 +349,58 @@ function Notifications({ onOpenReminders }) {
 }
 
 // ---------------- Connected apps ----------------
+/** Claude, ChatGPT and other AI apps that connect to StudyPilot over MCP (server: routes/mcp.js, routes/oauth.js) */
+function AIApps() {
+  const [grants, setGrants] = useState(null);
+  const [how, setHow] = useState('claude');
+  const [flash, view] = useFlash();
+  const url = `${window.location.origin}/mcp`;
+  useEffect(() => { api.get('/oauth/grants').then(setGrants).catch(() => setGrants([])); }, []);
+  const copy = async () => { try { await navigator.clipboard.writeText(url); flash(t('Copied')); } catch { flash(url); } };
+  const remove = async (g) => {
+    try { await api.del(`/oauth/grants/${g.id}`); setGrants((l) => l.filter((x) => x.id !== g.id)); flash(`${g.name} ${t('was disconnected.')}`); } catch (err) { flash(err.message, 'err'); }
+  };
+  const when = (d) => (d ? new Date(d).toLocaleDateString(locale(), { month: 'short', day: 'numeric' }) : t('not yet'));
+  const STEPS = {
+    claude: ['In Claude, open Customize › Connectors and choose + › Add custom connector (works on every plan; Free allows one. On Team and Enterprise an owner adds it under Organization settings › Connectors).', 'Name it StudyPilot, paste the address above and press Add. Leave the OAuth fields empty.', 'Press Connect, sign in here and press Allow. In a chat, turn StudyPilot on from the + menu › Connectors.'],
+    chatgpt: ['In ChatGPT, open the Apps page (chatgpt.com/plugins) and choose Add › Create custom MCP server. If you don’t see it, turn on Developer mode in Settings › Security and login.', 'Name it StudyPilot, paste the address above and choose OAuth as the sign-in.', 'Press Create, sign in here and press Allow. In a chat, pick StudyPilot from the + menu. Business and Enterprise workspaces need an admin to allow custom MCP servers.'],
+    other: ['Any app that supports remote MCP servers with OAuth can connect: Claude Code, Cursor, VS Code and others.', 'Add a remote (HTTP) MCP server with the address above.', 'The app opens this site to sign in; press Allow.'],
+  };
+  return (
+    <>
+      <Row title="Claude, ChatGPT & other AI apps" stack
+        desc={t('Connect StudyPilot like Notion: the AI can read your deadlines, schedule, notes and papers, and add sessions, notes, tasks and flashcards for you.')}>
+        <div className="mcp-url">
+          <code data-no-translate>{url}</code>
+          <button type="button" className="btn sm" onClick={copy}><Icon name="copy" size={14} /> {t('Copy')}</button>
+        </div>
+        <div className="seg mcp-tabs" role="tablist">
+          {[['claude', 'Claude'], ['chatgpt', 'ChatGPT'], ['other', t('Other apps')]].map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={how === k} className={how === k ? 'on' : ''} onClick={() => setHow(k)}>{label}</button>
+          ))}
+        </div>
+        <ol className="mcp-steps">{STEPS[how].map((s) => <li key={s}>{t(s)}</li>)}</ol>
+        {view}
+      </Row>
+      {grants?.length > 0 && (
+        <div className="mcp-grants">
+          {grants.map((g) => (
+            <div key={g.id} className="mcp-grant">
+              <span className="mcp-grant-ic"><Icon name="spark" size={16} /></span>
+              <div><b data-no-translate>{g.name}</b><span className="muted small">{g.scope.includes('write') ? t('Can read and make changes') : t('Read only')} · {t('connected')} {when(g.createdAt)} · {t('last used')} {when(g.lastUsedAt)}</span></div>
+              <button type="button" className="btn sm" onClick={() => remove(g)}>{t('Disconnect')}</button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="set-note">
+        <Icon name="shield" size={16} />
+        <p>{t('Connected apps sign in with your permission and never see your password. They can’t read your messages or study groups, or delete anything. Signing out of all devices disconnects them too.')}</p>
+      </div>
+    </>
+  );
+}
+
 function ConnectedApps() {
   const [zoom, setZoom] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -364,6 +416,7 @@ function ConnectedApps() {
   };
   return (
     <>
+      <AIApps />
       <Row title="Zoom" desc={!zoom ? '' : !zoom.enabled ? t('Zoom is not set up on this server yet.')
         : zoom.linked ? `${t('Linked')}${zoom.email ? ` · ${zoom.email}` : ''}. ${t('You can start and schedule Zoom meetings for your study groups.')}`
           : t('Link your Zoom account to start and schedule meetings for your study groups. Only the person who starts a meeting needs it.')}>

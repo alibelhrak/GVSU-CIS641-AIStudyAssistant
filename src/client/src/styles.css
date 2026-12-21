@@ -2138,3 +2138,32 @@ html[data-theme=dark] .save-offline{color:#fbbf24}
 .wk-was .linkish:hover{text-decoration:underline}
 .btn.week-drop{border-style:dashed;border-color:var(--accent);color:var(--accent)}
 .btn.week-drop.on{background:var(--accent);color:#fff;border-style:solid}
+
+/* ---------- Connecting AI apps (MCP) ---------- */
+.mcp-url{display:flex;align-items:center;gap:8px;margin-top:10px;padding:6px 6px 6px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.mcp-url code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.86rem;background:none;padding:0}
+.mcp-tabs{margin-top:12px}
+.mcp-steps{margin:10px 0 0;padding-left:20px;display:grid;gap:6px;font-size:.88rem;line-height:1.5;color:var(--fg)}
+.mcp-grants{display:grid;gap:8px;margin:4px 0 14px}
+.mcp-grant{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.mcp-grant > div{flex:1;min-width:0;display:grid;gap:2px}
+.mcp-grant-ic{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--accent-soft);color:var(--accent);flex:none}
+.oauth-card{max-width:440px;text-align:left}
+.oauth-card h1{font-size:1.4rem;line-height:1.25;margin:0}
+.oauth-card > p{margin:0}
+.oauth-logos{display:flex;align-items:center;gap:10px}
+.oauth-logos img{border-radius:12px}
+.oauth-link{display:flex;gap:4px}
+.oauth-link i{width:5px;height:5px;border-radius:50%;background:var(--muted);opacity:.6}
+.oauth-app{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--accent-soft);color:var(--accent)}
+.oauth-perms{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.oauth-perms > div,.oauth-perms > label{display:flex;gap:10px;align-items:flex-start;font-size:.9rem;line-height:1.45}
+.oauth-perms svg{flex:none;margin-top:2px;color:var(--accent)}
+.oauth-perms input{margin-top:3px;flex:none}
+.oauth-perms label{cursor:pointer}
+.oauth-perms label.off{opacity:.6}
+.oauth-perms .muted svg{color:var(--muted)}
+.oauth-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.oauth-actions .btn{justify-content:center;height:42px}
+.oauth-card .linkish{all:unset;cursor:pointer;color:var(--accent);font-weight:600}
+.oauth-perms label{font-weight:400;color:var(--fg);text-transform:none;letter-spacing:0}

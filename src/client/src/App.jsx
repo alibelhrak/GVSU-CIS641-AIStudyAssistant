@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import OAuthConsent, { AFTER_LOGIN } from './pages/OAuthConsent.jsx';
 import { useAuth } from './lib/auth.jsx';
 import { DataProvider, useData } from './lib/store.jsx';
 import { FocusProvider, useFocus } from './lib/focus.jsx';
@@ -337,6 +338,12 @@ function Shell() {
 export default function App() {
   const { user, ready } = useAuth();
   const { pathname } = useLocation();
+  const goTo = useNavigate();
+  // Back to where sign-in started (an AI app asking to connect)
+  useEffect(() => {
+    const back = user && sessionStorage.getItem(AFTER_LOGIN);
+    if (back) { sessionStorage.removeItem(AFTER_LOGIN); goTo(back, { replace: true }); }
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Keep the language the same on every device: the account remembers it
   useEffect(() => {
     if (!user) return;
@@ -345,6 +352,7 @@ export default function App() {
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ready) return <Splash />;
   // The privacy policy (and account deletion) works signed in or out, outside the app's sidebar
+  if (pathname === '/oauth/authorize') return <OAuthConsent />;   // Claude, ChatGPT… asking to connect
   if (pathname === '/privacy') return <Privacy />;
   if (pathname === '/guidelines') return <Guidelines />;
   if (pathname === '/terms') return <Terms />;

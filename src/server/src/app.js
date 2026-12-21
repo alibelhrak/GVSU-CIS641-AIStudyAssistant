@@ -37,14 +37,20 @@ import chatFileRoutes, { publicChatFiles } from './routes/chatFiles.js';
 import peopleRoutes from './routes/people.js';
 import lmsRoutes from './routes/lms.js';
 import messageRoutes from './routes/messages.js';
+import mcpRoutes from './routes/mcp.js';
+import { oauthRoutes, publicOAuth, wellKnown } from './routes/oauth.js';
 
 export function createApp() {
   const app = express();
-  app.use(cors());
+  app.use(cors({ exposedHeaders: ['WWW-Authenticate', 'Mcp-Session-Id'] }));   // AI apps read the sign-in hint on a 401
   app.use(express.json({ limit: '24mb', verify: (req, _res, buf) => { if (req.originalUrl.startsWith('/api/zoom/webhook')) req.rawBody = buf.toString('utf8'); } }));   // room for pictures attached in Ask AI
 
   app.get('/api/health', (_req, res) => res.json({ ok: true, llm: llmEnabled(), chat: chatEnabled() }));
   app.use('/api/auth', authRoutes);
+  // Claude, ChatGPT and other AI apps (MCP): the endpoint, how to sign in, and the sign-in itself
+  app.use('/mcp', mcpRoutes);
+  app.use('/.well-known', wellKnown);
+  app.use('/api/oauth', publicOAuth);           // register, token, revoke, consent-page check (no login)
   app.use('/api/reminders', publicReminders);   // the scheduler and the email unsubscribe link (no login)
   app.use('/api/public', publicRoutes);         // pages shared to the web (no login)
   app.use('/api/zoom', publicZoom);             // Zoom sends students back here after linking, and its webhook (no login)
@@ -82,7 +88,8 @@ export function createApp() {
   app.use('/api/exams', examRoutes);
   app.use('/api/papers', paperRoutes);              // paper library: DOI/arXiv/PDF, citations, Ask AI over papers
   app.use('/api/highlights', highlightRoutes);      // highlights in PDFs (materials and papers)
-  app.use('/api/lectures', lectureRoutes);          // lecture recordings → transcript → notes                // practice exams written by the AI, graded, with weak topics      // flashcard decks and spaced-repetition reviews
+  app.use('/api/lectures', lectureRoutes);
+  app.use('/api/oauth', oauthRoutes);               // Allow on the consent page; connected AI apps in Settings          // lecture recordings → transcript → notes                // practice exams written by the AI, graded, with weak topics      // flashcard decks and spaced-repetition reviews
 
   // Online (Render): also serve the built React app from client/dist.
   // Every address that is not /api gets index.html, so React Router can show the right page.
