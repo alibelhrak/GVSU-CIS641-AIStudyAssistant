@@ -176,7 +176,7 @@ export const StudySession = model('StudySession', new Schema({
 
 export const StudyLog = model('StudyLog', new Schema({
   user: ref('User'),
-  course: ref('Course'),
+  course: { type: Schema.Types.ObjectId, ref: 'Course', default: null, index: true },   // null: general study (focus timer)
   date: isoDate,
   hours: { type: Number, required: true, min: [0.25, 'Log at least 15 minutes'] },
 }, opts));

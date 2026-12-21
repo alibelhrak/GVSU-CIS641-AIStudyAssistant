@@ -96,7 +96,7 @@ export async function buildBackup(userId) {
     zip.file(`flashcards/${safe(d.title)}.csv`, csv(mine, [['Front', 'front'], ['Back', 'back'], ['Next review', (c) => (c.lastAt ? new Date(c.due).toISOString().slice(0, 10) : 'new')], ['Interval (days)', 'interval']]));
   }
   zip.file('courses.csv', csv(courses, [['Code', 'code'], ['Name', 'name'], ['Weekly goal (h)', 'weeklyGoalHours']]));
-  zip.file('assignments-and-exams.csv', csv(tasks, [['Title', 'title'], ['Course', (r) => cname.get(String(r.course)) || ''], ['Type', 'type'], ['Due', 'dueDate'], ['Hours needed', 'hoursNeeded'], ['Done', (r) => (r.done ? 'yes' : 'no')]]));
+  zip.file('assignments-and-exams.csv', csv(tasks, [['Title', 'title'], ['Course', (r) => cname.get(String(r.course)) || (r.course ? '' : 'General')], ['Type', 'type'], ['Due', 'dueDate'], ['Hours needed', 'hoursNeeded'], ['Done', (r) => (r.done ? 'yes' : 'no')]]));
   zip.file('study-sessions.csv', csv(sessions, [['Date', 'date'], ['Start', 'startTime'], ['Hours', 'hours'], ['Course', (r) => cname.get(String(r.course)) || ''], ['Done', (r) => (r.done ? 'yes' : 'no')]]));
   zip.file('study-log.csv', csv(logs, [['Date', 'date'], ['Course', (r) => cname.get(String(r.course)) || ''], ['Hours', 'hours']]));
   zip.file('README.txt', `StudyPilot weekly backup for ${user?.name || ''} <${user?.email || ''}>\r\nMade ${new Date().toUTCString()}\r\n\r\npages/: ${notes.length} pages as Markdown (pictures and files are links to the app).\r\nflashcards/: ${decks.length} decks as CSV.\r\nThe .csv files open in Excel or Google Sheets.\r\nFor a full copy with every picture and file: Settings > Account > Download all my data.\r\n`);

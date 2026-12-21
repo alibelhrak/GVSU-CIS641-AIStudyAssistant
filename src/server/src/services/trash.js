@@ -66,7 +66,7 @@ export async function moveToTrash(kind, doc, userId) {
   let more = detail;
   if (kind === 'course') title = `${plain.code} · ${plain.name}`;
   if (kind === 'session') { title = `${await courseCode(userId, plain.course)} study session`.trim(); more = `${dayText(plain.date)} ${plain.startTime || ''} · ${hoursText(plain.hours)}`; }
-  if (kind === 'log') { title = `${await courseCode(userId, plain.course)} logged hours`.trim(); more = `${dayText(plain.date)} · ${hoursText(plain.hours)}`; }
+  if (kind === 'log') { title = `${(await courseCode(userId, plain.course)) || 'General study'}: logged hours`; more = `${dayText(plain.date)} · ${hoursText(plain.hours)}`; }
   if (kind === 'task') more = [await courseCode(userId, plain.course), plain.type, plain.dueDate && `due ${plain.dueDate}`].filter(Boolean).join(' · ');
   if (kind === 'material') more = [await courseCode(userId, plain.course), plain.kind === 'link' ? 'link' : 'file'].filter(Boolean).join(' · ');
   if (kind === 'note' && !title) title = 'Untitled';

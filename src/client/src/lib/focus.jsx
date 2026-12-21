@@ -1,6 +1,6 @@
 /**
- * Focus timer (Pomodoro): focus for 25 minutes on a course (or one of its tasks), then a short break;
- * a longer break after every 4 rounds. Finished focus time is added to the course's study hours
+ * Focus timer (Pomodoro): focus for 25 minutes (on anything, or on a course or one of its tasks), then a short break;
+ * a longer break after every 4 rounds. Finished focus time is added to your study hours (and the course's, if one is chosen)
  * (Log study time) by itself, so the Dashboard's progress and streak stay right.
  * The timer lives in this browser (localStorage), so it keeps going across pages and reloads.
  */
@@ -51,19 +51,20 @@ export function FocusProvider({ children }) {
   const stRef = useRef(st);
   const save = useCallback((next) => { stRef.current = next; setSt(next); try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* full */ } }, []);
   const preset = PRESETS.find((p) => p.id === st.preset) || PRESETS[0];
-  const course = courses.find((c) => c.id === st.course);
+  const course = courses.find((c) => c.id === st.course);   // none: general focus time, counted in the streak
 
-  /** Adds focus minutes to the course; sends them once there are 15 (the smallest study log) */
+  /** Adds focus minutes (to the course, or as general study); sends them once there are 15 (the smallest study log) */
   const addMinutes = useCallback(async (courseId, minutes, s) => {
-    if (!courseId || minutes < 1) return s;
-    const pending = { ...s.pending, [courseId]: (s.pending?.[courseId] || 0) + minutes };
-    if (pending[courseId] >= 15) {
-      const hours = Math.round((pending[courseId] / 60) * 100) / 100;
+    if (minutes < 1) return s;
+    const key = courseId || 'general';
+    const pending = { ...s.pending, [key]: (s.pending?.[key] || 0) + minutes };
+    if (pending[key] >= 15) {
+      const hours = Math.round((pending[key] / 60) * 100) / 100;
       try {
-        await api.post('/logs', { course: courseId, date: todayIso(), hours });
-        const c = courses.find((x) => x.id === courseId);
-        notify(`Logged ${Math.round(pending[courseId])} min of study to ${c?.code || 'your course'}`);
-        delete pending[courseId];
+        await api.post('/logs', { course: courseId || null, date: todayIso(), hours });
+        const c = courseId && courses.find((x) => x.id === courseId);
+        notify(`Logged ${Math.round(pending[key])} min of study${c ? ` to ${c.code}` : ''}`);
+        delete pending[key];
         reload?.();
       } catch { /* kept for next time */ }
     }
@@ -102,7 +103,6 @@ export function FocusProvider({ children }) {
   const start = (opts = {}) => {
     const s = { ...stRef.current, ...opts };
     const p = PRESETS.find((x) => x.id === s.preset) || PRESETS[0];
-    if (!s.course) { notify('Choose a course to focus on'); return; }
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
     save({ ...s, phase: 'focus', endsAt: Date.now() + p.focus * 60000, pausedLeft: null, startedAt: Date.now() });
     setPanel(false);
@@ -152,13 +152,13 @@ export function FocusProvider({ children }) {
           <div className="rem-card focus-card" role="dialog" aria-modal="true" aria-labelledby="focus-title" onClick={(e) => e.stopPropagation()}>
             <div className="rem-head">
               <span className="rem-bell"><Icon name="target" size={19} /></span>
-              <div><h2 id="focus-title">Focus timer</h2><p className="muted">Work in focused rounds with short breaks. The time is added to your study hours.</p></div>
+              <div><h2 id="focus-title">Focus timer</h2><p className="muted">Work in focused rounds with short breaks. The time counts toward your study hours and streak. Pick a course only if you want it counted there too.</p></div>
               <button className="icon-btn" type="button" onClick={() => setPanel(false)} aria-label="Close"><Icon name="close" size={18} /></button>
             </div>
-            {running && <p className="focus-now">{st.phase === 'focus' ? `Focusing on ${course?.code || ''}: ${mmss(left)} left` : st.phase === 'break' ? `On a break: ${mmss(left)} left` : 'The break is over.'} Round {st.round}.</p>}
-            <label className="fc-field">Course
+            {running && <p className="focus-now">{st.phase === 'focus' ? `${course ? `Focusing on ${course.code}` : 'Focusing'}: ${mmss(left)} left` : st.phase === 'break' ? `On a break: ${mmss(left)} left` : 'The break is over.'} Round {st.round}.</p>}
+            <label className="fc-field"><span>Course <span className="muted small" style={{ fontWeight: 400 }}>(optional)</span></span>
               <select value={st.course} onChange={(e) => save({ ...st, course: e.target.value, task: '' })} disabled={st.phase === 'focus'}>
-                <option value="">Choose a course…</option>
+                <option value="">No course, just focus</option>
                 {courses.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}
               </select>
             </label>
@@ -179,7 +179,7 @@ export function FocusProvider({ children }) {
               <span className="muted small">{Object.keys(st.pending || {}).length ? `${Math.round(Object.values(st.pending).reduce((a, b) => a + b, 0))} min waiting to be logged (logged from 15 min).` : `A ${preset.long}-minute break after every 4 rounds.`}</span>
               <span style={{ flex: 1 }} />
               {running && <button className="btn ghost" type="button" onClick={() => { stop(); setPanel(false); }}>Stop</button>}
-              {st.phase !== 'focus' && <button className="btn primary" type="button" onClick={() => start()} disabled={!st.course}><Icon name="play" size={15} /> {st.phase === 'ready' || st.phase === 'break' ? `Start round ${st.phase === 'break' ? st.round + 1 : st.round}` : 'Start focusing'}</button>}
+              {st.phase !== 'focus' && <button className="btn primary" type="button" onClick={() => start()}><Icon name="play" size={15} /> {st.phase === 'ready' || st.phase === 'break' ? `Start round ${st.phase === 'break' ? st.round + 1 : st.round}` : 'Start focusing'}</button>}
             </div>
           </div>
         </div>, document.body)}

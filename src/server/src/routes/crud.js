@@ -15,7 +15,7 @@ export async function assertOwnsCourse(userId, courseId) {
  * Only the listed `fields` can be set by the browser, and every query
  * is limited to the signed-in student's own records.
  */
-export function crud(Model, fields, { sort = { createdAt: 1 }, afterDelete, trash } = {}) {
+export function crud(Model, fields, { sort = { createdAt: 1 }, afterDelete, trash, optionalCourse = false } = {}) {
   const r = Router();
   const pick = (body = {}) => Object.fromEntries(fields.filter((f) => body[f] !== undefined).map((f) => [f, body[f]]));
   const findMine = (req) => ({ _id: req.params.id, user: req.userId });
@@ -26,13 +26,15 @@ export function crud(Model, fields, { sort = { createdAt: 1 }, afterDelete, tras
 
   r.post('/', h(async (req, res) => {
     const data = pick(req.body);
-    if (fields.includes('course')) await assertOwnsCourse(req.userId, data.course);
+    if (optionalCourse && !data.course) data.course = null;
+    else if (fields.includes('course')) await assertOwnsCourse(req.userId, data.course);
     res.status(201).json(await Model.create({ ...data, user: req.userId }));
   }));
 
   r.patch('/:id', h(async (req, res) => {
     const data = pick(req.body);
-    if (data.course !== undefined) await assertOwnsCourse(req.userId, data.course);
+    if (optionalCourse && data.course !== undefined && !data.course) data.course = null;
+    else if (data.course !== undefined) await assertOwnsCourse(req.userId, data.course);
     const doc = await Model.findOneAndUpdate(findMine(req), data, { new: true, runValidators: true });
     if (!doc) throw new HttpError(404, 'Not found');
     res.json(doc);
