@@ -351,7 +351,7 @@ function Notifications({ onOpenReminders }) {
 }
 
 // ---------------- Connected apps ----------------
-function ConnectedApps() {
+export function ConnectedApps() {
   const [zoom, setZoom] = useState(null);
   const [busy, setBusy] = useState(false);
   const [flash, view] = useFlash();

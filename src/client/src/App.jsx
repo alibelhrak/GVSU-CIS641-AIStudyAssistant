@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import Connections from './pages/Connections.jsx';
 import OAuthConsent, { AFTER_LOGIN } from './pages/OAuthConsent.jsx';
 import { useAuth } from './lib/auth.jsx';
 import { DataProvider, useData } from './lib/store.jsx';
@@ -54,6 +55,8 @@ const PAGES = [
   { to: '/', label: 'Dashboard', icon: 'home', emoji: '🧭', element: <Dashboard />,
     title: (u) => <>{greeting()}{', '}<span data-no-translate>{u.name.split(' ')[0]}</span></>,
     sub: 'Here is what to study next, how your week is going, and what is due soon.' },
+  { to: '/connections', label: 'Connections', icon: 'link', emoji: '🔌', element: <Connections />,
+    title: () => 'Connections', sub: 'Use StudyPilot in Claude and ChatGPT, and bring in Blackboard and your other calendars.' },
   { to: '/courses', label: 'Courses', icon: 'book', emoji: '📚', element: <Courses />,
     title: () => 'Courses', sub: 'Each course has a weekly study goal. See its tasks, hours and materials at a glance.' },
   { to: '/tasks', label: 'Assignments & Exams', icon: 'check', emoji: '📝', element: <Tasks />,

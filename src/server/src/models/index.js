@@ -723,4 +723,4 @@ export const OAuthGrant = model('OAuthGrant', new Schema({
   redirectUri: { type: String, default: '' },
   refreshHash: { type: String, default: null, index: true },
   lastUsedAt: { type: Date, default: null },
-}, opts).index({ codeHash: 1 }).index({ user: 1 }));
+}, opts).index({ codeHash: 1 }));   // user is indexed by ref()

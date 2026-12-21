@@ -2208,3 +2208,12 @@ html[data-theme=dark] .save-offline{color:#fbbf24}
 .ai-more-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:20;display:grid;min-width:220px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:var(--shadow-lg,0 10px 30px rgba(0,0,0,.18))}
 .ai-more-menu button{all:unset;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:7px;font-size:.86rem;cursor:pointer}
 .ai-more-menu button:hover{background:var(--hover)}
+.ai-tile > div .muted,.ai-tile > div .ai-on{white-space:normal}
+.ai-tile.on{border-color:color-mix(in srgb,#16a34a 45%,var(--line));background:color-mix(in srgb,#16a34a 7%,var(--surface))}
+.ai-on{display:flex;align-items:center;gap:4px;color:#15803d;font-weight:600}
+html[data-theme="dark"] .ai-on,html[data-theme="midnight"] .ai-on{color:#4ade80}
+.btn.ai-remove{color:#b91c1c}
+html[data-theme="dark"] .btn.ai-remove,html[data-theme="midnight"] .btn.ai-remove{color:#f87171}
+.ai-add-on{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px 0 8px;border-radius:10px;font-size:.9rem;font-weight:600;background:color-mix(in srgb,#16a34a 10%,transparent);color:var(--fg)}
+.ai-add-on .ai-mark{width:22px;height:22px;border-radius:6px}
+.ai-add-on > svg:last-child{color:#16a34a}

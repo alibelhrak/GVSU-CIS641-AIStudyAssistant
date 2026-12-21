@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ConnectCalendars, useCalendarEvents } from '../lib/lms.jsx';
-import { AddToAI, useConnectedAI } from '../lib/connections.jsx';
+import { AI_APPS, AddToAI, useConnectedAI } from '../lib/connections.jsx';
 import { Tips } from '../lib/tips.jsx';
 import { Icon } from '../icons.jsx';
 import { StudyStreak } from '../lib/focus.jsx';
@@ -182,18 +182,18 @@ export default function Dashboard() {
 function Connections({ aiOnly = false }) {
   const [grants] = useConnectedAI();
   const [hint, setHint] = useState('');
-  const names = [...new Set((grants || []).map((g) => g.name))];
+  const names = [...new Set((grants || []).map((g) => AI_APPS.find((a) => a.id === g.app)?.name || g.name))];
   return (
     <div className="panel conn-card">
       <div className="panel-head">
         <h2>{aiOnly ? 'Use StudyPilot in Claude & ChatGPT' : 'Connections'}</h2>
-        <Link className="note conn-all" to="/?settings=apps">All connections <Icon name="arrow" size={12} /></Link>
+        <Link className="note conn-all" to="/connections">All connections <Icon name="arrow" size={12} /></Link>
       </div>
       <div className="conn-ai">
         <p className="muted small">{names.length
           ? <><Icon name="check" size={13} /> <b data-no-translate>{names.join(', ')}</b> can use your StudyPilot. Ask it “What should I study today?”</>
           : 'Ask Claude or ChatGPT about your deadlines, notes and papers, and let it plan sessions or make flashcards for you.'}</p>
-        <AddToAI onHint={setHint} />
+        <AddToAI onHint={setHint} grants={grants} />
         {hint && <p className="ai-hint" role="status"><Icon name="info" size={14} /> {hint}</p>}
       </div>
       {!aiOnly && <ConnectCalendars compact bare />}

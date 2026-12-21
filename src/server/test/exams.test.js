@@ -74,3 +74,17 @@ test('a citation points at the sentence that backs the claim', async () => {
   assert.ok(q.includes('AOPC 0.41') || q.includes('12 seconds'), q);
   assert.ok(!q.includes('one hospital'), q);
 });
+
+test('AI apps are told apart by where they send people back', async () => {
+  const { appOf, okRedirect } = await import('../src/routes/oauth.js');
+  assert.equal(appOf('https://claude.ai/api/mcp/auth_callback', 'claudeai'), 'claude');
+  assert.equal(appOf('https://claude.com/api/mcp/auth_callback', 'Anything'), 'claude');
+  assert.equal(appOf('https://chatgpt.com/connector_platform_oauth_redirect', 'ChatGPT'), 'chatgpt');
+  assert.equal(appOf('cursor://anysphere.cursor-mcp/oauth/callback', 'Cursor'), 'cursor');
+  assert.equal(appOf('http://127.0.0.1:33418/', 'Visual Studio Code'), 'vscode');
+  assert.equal(appOf('http://localhost:51234/callback', 'Claude Code (studypilot)'), 'claude-code');
+  assert.equal(appOf('https://example.org/cb', 'Thing'), 'other');
+  assert.ok(okRedirect('cursor://anysphere.cursor-mcp/oauth/callback'));
+  assert.ok(okRedirect('http://127.0.0.1:5000/cb'));
+  for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'http://evil.com/cb', 'file:///etc/passwd', 'https://x.com/cb#frag']) assert.ok(!okRedirect(bad), bad);
+});

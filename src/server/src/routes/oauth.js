@@ -59,14 +59,32 @@ function slow(req, max) {
 }
 const oauthError = (res, status, error, description) => res.status(status).json({ error, error_description: description });
 
-/** https addresses, or http on this computer (for desktop apps and testing) */
-function okRedirect(u) {
+/**
+ * https addresses; http only on this computer (Claude Code, VS Code); or an app's own scheme like cursor:// (RFC 8252).
+ * Never javascript:, data: and the like.
+ */
+const BAD_SCHEMES = new Set(['javascript:', 'data:', 'file:', 'vbscript:', 'blob:', 'about:', 'ftp:', 'ws:', 'wss:', 'mailto:', 'tel:', 'chrome:', 'intent:']);
+export function okRedirect(u) {
   try {
     const url = new URL(u);
     if (url.hash) return false;
     if (url.protocol === 'https:') return true;
-    return url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    if (url.protocol === 'http:') return ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    return /^[a-z][a-z0-9+.-]*:$/.test(url.protocol) && url.protocol.length > 3 && !BAD_SCHEMES.has(url.protocol);
   } catch { return false; }
+}
+
+/** Which app a connection is, from where it sends people back after sign-in (names apps give themselves vary) */
+export function appOf(redirectUri, name = '') {
+  let url; try { url = new URL(redirectUri); } catch { return 'other'; }
+  const host = url.hostname.replace(/^www\./, '');
+  const n = String(name).toLowerCase();
+  if (/(^|\.)(claude\.ai|claude\.com|anthropic\.com)$/.test(host)) return 'claude';
+  if (/(^|\.)(chatgpt\.com|openai\.com)$/.test(host)) return 'chatgpt';
+  if (url.protocol.startsWith('cursor') || /cursor/.test(n)) return 'cursor';
+  if (url.protocol.startsWith('vscode') || /(^|\.)vscode\.dev$/.test(host) || /visual studio code|vs ?code|copilot/.test(n)) return 'vscode';
+  if (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && /claude/.test(n)) return 'claude-code';
+  return 'other';
 }
 
 async function clientFor(id, redirectUri) {
@@ -196,7 +214,17 @@ oauthRoutes.post('/approve', h(async (req, res) => {
 
 oauthRoutes.get('/grants', h(async (req, res) => {
   const list = await OAuthGrant.find({ user: req.userId, refreshHash: { $ne: null } }).sort({ createdAt: -1 }).lean();
-  res.json(list.map((g) => ({ id: String(g._id), name: g.clientName || 'AI app', scope: g.scope, createdAt: g.createdAt, lastUsedAt: g.lastUsedAt })));
+  res.json(list.map((g) => ({ id: String(g._id), app: appOf(g.redirectUri, g.clientName), name: g.clientName || 'AI app', scope: g.scope, createdAt: g.createdAt, lastUsedAt: g.lastUsedAt })));
+}));
+
+/** Remove every connection of one app (the "Remove" button on its tile) */
+oauthRoutes.delete('/grants', h(async (req, res) => {
+  const app = String(req.query.app || '');
+  const list = await OAuthGrant.find({ user: req.userId }).select('redirectUri clientName').lean();
+  const gone = list.filter((g) => appOf(g.redirectUri, g.clientName) === app).map((g) => g._id);
+  await OAuthGrant.deleteMany({ _id: { $in: gone }, user: req.userId });
+  gone.forEach(forgetGrant);
+  res.json({ ok: true, removed: gone.length });
 }));
 
 oauthRoutes.delete('/grants/:id', h(async (req, res) => {
