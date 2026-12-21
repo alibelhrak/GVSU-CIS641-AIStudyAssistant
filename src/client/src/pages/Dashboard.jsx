@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ConnectCalendars, useCalendarEvents } from '../lib/lms.jsx';
+import { AddToAI, useConnectedAI } from '../lib/connections.jsx';
 import { Tips } from '../lib/tips.jsx';
 import { Icon } from '../icons.jsx';
 import { StudyStreak } from '../lib/focus.jsx';
@@ -124,6 +125,7 @@ export default function Dashboard() {
     return (
       <div className="view">
         <ConnectCalendars />
+        <Connections aiOnly />
         <div className="panel">
           <h2>Or add your courses yourself</h2>
           <p className="muted">Once you have a course, add its assignments and exams. The assistant uses your deadlines and study time to suggest what to work on.</p>
@@ -169,13 +171,36 @@ export default function Dashboard() {
           <LogTime />
           <StudyStreak />
           <CardsDue />
-          <ConnectCalendars compact />
+          <Connections />
         </div>
       </div>
       <Tips />
     </div>
   );
 }
+/** Connections: StudyPilot in Claude / ChatGPT (one click), and the student's calendars */
+function Connections({ aiOnly = false }) {
+  const [grants] = useConnectedAI();
+  const [hint, setHint] = useState('');
+  const names = [...new Set((grants || []).map((g) => g.name))];
+  return (
+    <div className="panel conn-card">
+      <div className="panel-head">
+        <h2>{aiOnly ? 'Use StudyPilot in Claude & ChatGPT' : 'Connections'}</h2>
+        <Link className="note conn-all" to="/?settings=apps">All connections <Icon name="arrow" size={12} /></Link>
+      </div>
+      <div className="conn-ai">
+        <p className="muted small">{names.length
+          ? <><Icon name="check" size={13} /> <b data-no-translate>{names.join(', ')}</b> can use your StudyPilot. Ask it “What should I study today?”</>
+          : 'Ask Claude or ChatGPT about your deadlines, notes and papers, and let it plan sessions or make flashcards for you.'}</p>
+        <AddToAI onHint={setHint} />
+        {hint && <p className="ai-hint" role="status"><Icon name="info" size={14} /> {hint}</p>}
+      </div>
+      {!aiOnly && <ConnectCalendars compact bare />}
+    </div>
+  );
+}
+
 /** Flashcards to review today (hidden until the student has a deck) */
 function CardsDue() {
   const [s, setS] = useState(null);

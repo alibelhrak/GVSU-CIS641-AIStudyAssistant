@@ -71,7 +71,7 @@ export default function OAuthConsent() {
                   <button type="button" className="btn" onClick={() => answer(false)} disabled={busy}>Deny</button>
                   <button type="button" className="btn primary" onClick={() => answer(true)} disabled={busy}>{busy ? 'Connecting…' : 'Allow'}</button>
                 </div>
-                <p className="muted small">You can disconnect it at any time in Settings › Connected apps. <button type="button" className="linkish" onClick={other}>Not you?</button></p>
+                <p className="muted small">You can disconnect it at any time in Settings › Connections. <button type="button" className="linkish" onClick={other}>Not you?</button></p>
               </>
             )}
           </>

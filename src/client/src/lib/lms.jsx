@@ -147,7 +147,7 @@ function CalendarRow({ cal, onChange }) {
 }
 
 /** The "Your calendars" panel (Courses, Study Schedule, and the first-run Dashboard) */
-export function ConnectCalendars({ compact = false }) {
+export function ConnectCalendars({ compact = false, bare = false }) {
   const { reload } = useData();
   const [cals, setCals] = useState(null);
   const [adding, setAdding] = useState(false);
@@ -156,8 +156,13 @@ export function ConnectCalendars({ compact = false }) {
   const done = async (list) => { setCals(list); setAdding(false); await reload(); window.dispatchEvent(new Event('sa-calendars')); };
 
   return (
-    <div className={`panel lms ${compact ? 'compact' : ''}`}>
-      <div className="lms-row">
+    <div className={`${bare ? '' : 'panel '}lms ${compact ? 'compact' : ''} ${bare ? 'bare' : ''}`}>
+      {bare ? (
+        <div className="lms-bare-add">
+          {compact && <b><Icon name="calendar" size={15} /> {t('Calendars')}{!cals.length && <span className="muted small"> · {t('Blackboard, Canvas, Google, Outlook, Apple…')}</span>}</b>}
+          {!adding && <button type="button" className={`btn sm ${compact && cals.length ? '' : 'primary'}`} onClick={() => setAdding(true)}><Icon name="plus" size={14} /> {cals.length ? t('Add a calendar') : t('Connect a calendar')}</button>}
+        </div>
+      ) : <div className="lms-row">
         {!compact && <span className="lms-logo" aria-hidden="true"><Icon name="link" size={18} /></span>}
         <div className="lms-text">
           <b>{cals.length ? t('Your calendars') : t('Import your calendars')}</b>
@@ -166,7 +171,7 @@ export function ConnectCalendars({ compact = false }) {
             : t('Blackboard, Canvas, Google Calendar, Outlook, Apple Calendar or any calendar link: deadlines are added for you, events show in your Study Schedule, and everything stays up to date.')}</span>}
         </div>
         {!adding && <span className="lms-actions"><button type="button" className="btn sm primary" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> {cals.length ? t('Add a calendar') : t('Connect a calendar')}</button></span>}
-      </div>
+      </div>}
       {cals.map((c) => <CalendarRow key={c.id} cal={c} onChange={setCals} />)}
       {adding && <AddCalendar first={!cals.length} onDone={done} onCancel={() => setAdding(false)} />}
     </div>

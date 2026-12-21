@@ -11,11 +11,13 @@ import { Icon } from '../icons.jsx';
 
 const TIPS = [
   { id: 'calendars', icon: 'link', title: 'Import your calendars', to: '/courses', go: 'Open Courses',
-    steps: ['In Courses, click Connect a calendar: Blackboard, Canvas, Google Calendar, Outlook, Apple Calendar or any link.', 'Follow the steps shown to copy its private link, and paste it.', 'Deadlines are added, classes and work show in Study Schedule, and everything stays up to date.'] },
+    steps: ['In Courses (or Settings › Connections), click Connect a calendar: Blackboard, Canvas, Google Calendar, Outlook, Apple Calendar or any link.', 'Follow the steps shown to copy its private link, and paste it.', 'Deadlines are added, classes and work show in Study Schedule, and everything stays up to date.'] },
   { id: 'plan', icon: 'spark', title: 'Plan your week', to: '/', go: 'See suggestions',
     steps: ['"What to study next" shows what needs time first.', 'Click Accept and add to schedule.', 'The sessions appear in Study Schedule. Tick them off when done.'] },
   { id: 'ask-ai', icon: 'chat', title: 'Ask AI to do it for you', to: '/chat', go: 'Open Ask AI',
     steps: ['Type what you need: "I have a quiz in STA 610 on Friday".', 'It adds it right away (press Undo if it’s wrong).', 'Drop a PDF or slides and ask about any page.'] },
+  { id: 'ai-apps', icon: 'spark', title: 'Use it in Claude & ChatGPT', to: '/?settings=apps', go: 'Open Connections', pos: 'left top',
+    steps: ['On the Dashboard (Connections), click Add to Claude or Add to ChatGPT.', 'In Claude press Add, then Connect (in ChatGPT paste the copied address). Then press Allow here.', 'Ask it "What should I study today?" or "Make flashcards from my notes".'] },
   { id: 'note', icon: 'note', title: 'Take notes', to: '/notes', go: 'Open Notes',
     steps: ['In Notes, click + for a new page and type a title.', 'Type / for headings, lists, tables, code and more.', 'Press Ctrl+J to write or explain with AI.'] },
   { id: 'group', icon: 'users', title: 'Make a study group', to: '/groups', go: 'Open Study groups',
@@ -50,7 +52,7 @@ export function Tips() {
         {TIPS.map((tip) => (
           <article key={tip.id} className="tip">
             <button type="button" className="tip-gif" onClick={() => setBig(tip)} aria-label={t('Watch "{title}" larger', { title: t(tip.title) })}>
-              <img src={`/tips/${tip.id}.gif`} alt={t('Animation: {title}', { title: t(tip.title) })} loading="lazy" decoding="async" width="560" height="479" />
+              <img src={`/tips/${tip.id}.gif`} alt={t('Animation: {title}', { title: t(tip.title) })} loading="lazy" decoding="async" width="560" height="479" style={tip.pos ? { objectPosition: tip.pos } : undefined} />
               <span className="tip-zoom"><Icon name="expand" size={14} /></span>
             </button>
             <div className="tip-body">
