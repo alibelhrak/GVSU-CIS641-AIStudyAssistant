@@ -15,7 +15,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { Course, Exam, ExamAttempt } from '../models/index.js';
-import { askJson, hourlyLimit, spread } from '../services/aiJson.js';
+import { askJson, hourlyLimit, partsFor, splitMaterial, spread } from '../services/aiJson.js';
 import { h, HttpError } from '../middleware/error.js';
 
 const r = Router();
@@ -83,9 +83,19 @@ r.post('/generate', h(async (req, res) => {
   const count = Math.min(30, Math.max(3, Number(b.count) || 10));
   const mix = ['mc', 'short', 'both'].includes(b.mix) ? b.mix : 'both';
   const course = await courseOf(req, b.course);
-  const kinds = mix === 'mc' ? 'all multiple choice' : mix === 'short' ? 'all short answer' : `about ${Math.round(count * 0.7)} multiple choice and ${count - Math.round(count * 0.7)} short answer`;
-  const user = `Write ${count} questions, ${kinds}.${b.title ? `\nMaterial title: ${clean(b.title, 200)}` : ''}${b.focus ? `\nFocus on: ${clean(b.focus, 300)}` : ''}\n\nMaterial:\n${spread(text, 60_000)}`;
-  const data = await askJson({ system: SYSTEM, user, maxTokens: 8000, timeoutMs: 120_000 });
+  // Several parts of the material are written at the same time (faster, and covers it all)
+  const material = spread(text, 60_000);
+  const parts = splitMaterial(material, partsFor(count, material.length));
+  const per = parts.map((_, i) => Math.floor(count / parts.length) + (i < count % parts.length ? 1 : 0));
+  const results = await Promise.allSettled(parts.map((part, i) => {
+    const n = per[i];
+    const k = mix === 'mc' ? 'all multiple choice' : mix === 'short' ? 'all short answer' : `about ${Math.round(n * 0.7)} multiple choice and ${n - Math.round(n * 0.7)} short answer`;
+    const user = `Write ${n} questions, ${k}.${b.title ? `\nMaterial title: ${clean(b.title, 200)}` : ''}${parts.length > 1 ? `\nThis is part ${i + 1} of ${parts.length} of the material: only ask about this part.` : ''}${b.focus ? `\nFocus on: ${clean(b.focus, 300)}` : ''}\n\nMaterial:\n${part}`;
+    return askJson({ system: SYSTEM, user, maxTokens: Math.min(8000, 600 + n * 450), timeoutMs: 90_000 });
+  }));
+  const ok = results.filter((x) => x.status === 'fulfilled');
+  if (!ok.length) throw results[0].reason;
+  const data = { title: ok[0].value?.title, questions: ok.flatMap((x) => x.value?.questions || []) };
   const questions = cleanQuestions(data?.questions, mix).slice(0, count + 5);
   if (questions.length < 2) throw new HttpError(502, 'The AI could not write questions from this. Try a longer or clearer part.');
   const e = await Exam.create({
@@ -197,7 +207,7 @@ r.post('/:id/attempts', h(async (req, res) => {
     if (toGrade.some((x) => x.student)) {
       try {
         gradeLimit(req.userId);
-        const data = await askJson({ system: GRADER, user: JSON.stringify(toGrade.filter((x) => x.student)), maxTokens: 3000, timeoutMs: 60_000, temperature: 0 });
+        const data = await askJson({ system: GRADER, user: JSON.stringify(toGrade.filter((x) => x.student)), maxTokens: 3000, timeoutMs: 60_000, temperature: 0, effort: 'low' });
         graded = new Map((data?.results || []).map((x) => [String(x.id), x]));
       } catch { graded = null; }
     }

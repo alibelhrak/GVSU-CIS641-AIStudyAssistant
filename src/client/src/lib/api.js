@@ -23,15 +23,19 @@ const WAKE_LIMIT = 100_000;   // give the server this long to wake up
 
 async function send(method, path, init) {
   const start = Date.now();
-  const timer = setTimeout(() => { slow += 1; setWaking(true); }, 4000);
+  // Requests that are slow on purpose (the AI writing an exam) don't show "Waking up the server"
+  const timer = init.slow ? 0 : setTimeout(() => { slow += 1; setWaking(true); }, 4000);
   let counted = false;
   try {
     for (let attempt = 0; ; attempt += 1) {
       try {
         const res = await fetch(`/api${path}`, init);
         // While waking, Render can answer with its own web page instead of the app's data
-        const renderPage = res.ok && res.status !== 204 && !(res.headers.get('content-type') || '').includes('json');
-        const waitMore = ([502, 503, 504].includes(res.status) || renderPage) && Date.now() - start < WAKE_LIMIT;
+        const json = (res.headers.get('content-type') || '').includes('json');
+        const renderPage = res.ok && res.status !== 204 && !json;
+        // Only Render's own "waking up" answers are waited out; an answer from the app itself
+        // (JSON, e.g. "the AI is busy") is shown right away
+        const waitMore = (([502, 503, 504].includes(res.status) && !json) || renderPage) && Date.now() - start < WAKE_LIMIT;
         if (!waitMore) return res;
       } catch (err) {
         // No internet on this device: don't wait for a server that can't be reached (offline mode)
@@ -44,16 +48,17 @@ async function send(method, path, init) {
     }
   } finally {
     clearTimeout(timer);
-    if (counted || Date.now() - start >= 4000) { slow = Math.max(0, slow - 1); if (!slow) setWaking(false); }
+    if (counted || (!init.slow && Date.now() - start >= 4000)) { slow = Math.max(0, slow - 1); if (!slow) setWaking(false); }
   }
 }
 
-async function request(method, path, body) {
+async function request(method, path, body, opts = {}) {
   const isForm = body instanceof FormData;
   let res;
   try {
     res = await send(method, path, {
     method,
+    slow: Boolean(opts.slow),
     headers: {
       ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),
       'X-Lang': document.documentElement.lang || 'en',
@@ -88,7 +93,7 @@ async function request(method, path, body) {
 
 export const api = {
   get: (p) => request('GET', p),
-  post: (p, b) => request('POST', p, b),
+  post: (p, b, o) => request('POST', p, b, o),   // o.slow: a long AI job, no "waking up" notice
   patch: (p, b) => request('PATCH', p, b),
   put: (p, b) => request('PUT', p, b),
   del: (p, b) => request('DELETE', p, b),

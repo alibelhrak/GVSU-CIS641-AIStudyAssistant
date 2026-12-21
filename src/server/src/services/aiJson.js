@@ -30,7 +30,7 @@ export function spread(text, max) {
 
 export const aiReady = () => Boolean(config.llm.baseUrl && (config.llm.chatModel || config.llm.model));
 
-export async function askJson({ system, user, maxTokens = 4000, timeoutMs = 90_000, temperature = 0.3, backupUser }) {
+export async function askJson({ system, user, maxTokens = 4000, timeoutMs = 90_000, temperature = 0.3, backupUser, effort = 'low' }) {
   const model = config.llm.chatModel || config.llm.model;
   if (!config.llm.baseUrl || !model) throw new HttpError(503, 'The AI is not set up on this server');
   let upstream;
@@ -41,6 +41,8 @@ export async function askJson({ system, user, maxTokens = 4000, timeoutMs = 90_0
       headers: { 'Content-Type': 'application/json', ...(config.llm.apiKey ? { Authorization: `Bearer ${config.llm.apiKey}` } : {}) },
       body: JSON.stringify({
         model, temperature, max_tokens: maxTokens,
+        // Writing questions or cards needs little "thinking": low keeps it fast (LLM_REASONING_EFFORT is for chat)
+        ...(effort ? { reasoning_effort: effort } : {}),
         response_format: { type: 'json_object' },
         messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
       }),
@@ -65,3 +67,23 @@ export function hourlyLimit(n) {
     uses.set(String(userId), [...list, now]);
   };
 }
+
+/**
+ * Splits material into parts (by length, at paragraph breaks) so several AI requests can work at the
+ * same time: each writes questions or cards for its own part, which is faster and covers the whole text.
+ */
+export function splitMaterial(text, parts) {
+  const s = String(text || '');
+  if (parts <= 1 || s.length < 6000) return [s];
+  const size = Math.ceil(s.length / parts);
+  const out = []; let at = 0;
+  while (at < s.length && out.length < parts) {
+    let end = out.length === parts - 1 ? s.length : Math.min(s.length, at + size);
+    if (end < s.length) { const br = s.lastIndexOf('\n', end); if (br > at + size * 0.6) end = br; }
+    out.push(s.slice(at, end)); at = end;
+  }
+  return out.filter((x) => x.trim().length > 200);
+}
+
+/** How many requests to run at once for n items (questions or cards) */
+export const partsFor = (n, textLength) => (textLength < 6000 ? 1 : n >= 24 ? 3 : n >= 10 ? 2 : 1);

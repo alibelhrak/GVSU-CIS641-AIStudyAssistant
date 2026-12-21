@@ -81,3 +81,10 @@ export function SourcePicker({ src }) {
     </>
   );
 }
+
+/** Seconds since `on` became true (for "Writing questions… 12s") */
+export function useSeconds(on) {
+  const [s, setS] = useState(0);
+  useEffect(() => { if (!on) { setS(0); return undefined; } const t0 = Date.now(); const t = setInterval(() => setS(Math.round((Date.now() - t0) / 1000)), 1000); return () => clearInterval(t); }, [on]);
+  return s;
+}

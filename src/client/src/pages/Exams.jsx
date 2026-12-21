@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useData } from '../lib/store.jsx';
-import { SourcePicker, useSource } from '../lib/SourcePicker.jsx';
+import { SourcePicker, useSeconds, useSource } from '../lib/SourcePicker.jsx';
 import { Icon } from '../icons.jsx';
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -28,11 +28,12 @@ function NewExam({ startNote, onClose, onMade }) {
   const [course, setCourse] = useState('');
   const [focus, setFocus] = useState('');
   const [busy, setBusy] = useState(false);
+  const secs = useSeconds(busy);
   const make = async () => {
     setBusy(true);
     try {
       const m = await src.read();
-      const e = await api.post('/exams/generate', { text: m.text, title: m.title || src.suggestedTitle, source: m.label, count, mix, minutes, course: course || null, focus });
+      const e = await api.post('/exams/generate', { text: m.text, title: m.title || src.suggestedTitle, source: m.label, count, mix, minutes, course: course || null, focus }, { slow: true });
       onMade(e);
     } catch (err) { notify(err.message); setBusy(false); }
   };
@@ -75,10 +76,10 @@ function NewExam({ startNote, onClose, onMade }) {
           </label>
         </div>
         <div className="report-actions">
-          <span className="muted small">Writing an exam takes up to a minute.</span>
+          <span className="muted small">{busy ? 'Long files are split and written in parallel.' : 'Usually 10–30 seconds.'}</span>
           <span style={{ flex: 1 }} />
           <button className="btn primary" type="button" onClick={make} disabled={busy || !src.ready}>
-            {busy ? <><span className="att-spin small" /> Writing questions…</> : <><Icon name="spark" size={15} /> Write the exam</>}
+            {busy ? <><span className="att-spin small" /> Writing questions… {secs}s</> : <><Icon name="spark" size={15} /> Write the exam</>}
           </button>
         </div>
       </div>

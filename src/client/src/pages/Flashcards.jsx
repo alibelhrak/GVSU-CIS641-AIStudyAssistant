@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useData } from '../lib/store.jsx';
-import { SourcePicker, useSource } from '../lib/SourcePicker.jsx';
+import { SourcePicker, useSeconds, useSource } from '../lib/SourcePicker.jsx';
 import { Icon } from '../icons.jsx';
 
 const GRADES = [
@@ -30,6 +30,7 @@ function MakeCards({ deck, decks, startNote, onClose, onDone }) {
   const [count, setCount] = useState(15);
   const [focus, setFocus] = useState('');
   const [busy, setBusy] = useState(false);
+  const secs = useSeconds(busy && !cards);
   const [cards, setCards] = useState(null);       // suggestions: [{ front, back, keep }]
   const [target, setTarget] = useState(deck?.id || 'new');
   const [title, setTitle] = useState('');
@@ -42,7 +43,7 @@ function MakeCards({ deck, decks, startNote, onClose, onDone }) {
       const m = await src.read();
       setLabel(m.label);
       if (!title) setTitle(m.title || src.suggestedTitle);
-      const r = await api.post('/flashcards/generate', { text: m.text, title: m.title, count, focus });
+      const r = await api.post('/flashcards/generate', { text: m.text, title: m.title, count, focus }, { slow: true });
       setCards(r.cards.map((c) => ({ ...c, keep: true })));
     } catch (err) { notify(err.message); } finally { setBusy(false); }
   };
@@ -92,10 +93,10 @@ function MakeCards({ deck, decks, startNote, onClose, onDone }) {
               </label>
             </div>
             <div className="report-actions">
-              <span className="muted small">The AI reads the whole thing, so long files take a little longer.</span>
+              <span className="muted small">Usually 10–30 seconds. Long files are split and done in parallel.</span>
               <span style={{ flex: 1 }} />
               <button className="btn primary" type="button" onClick={make} disabled={busy || !src.ready}>
-                {busy ? <><span className="att-spin small" /> Making cards…</> : <><Icon name="spark" size={15} /> Make cards</>}
+                {busy ? <><span className="att-spin small" /> Making cards… {secs}s</> : <><Icon name="spark" size={15} /> Make cards</>}
               </button>
             </div>
           </>

@@ -20,7 +20,7 @@ import mongoose from 'mongoose';
 import { config } from '../config.js';
 import { Card, Course, Deck } from '../models/index.js';
 import { schedule, preview } from '../services/srs.js';
-import { fetchLLM } from '../services/llmGuard.js';
+import { askJson, partsFor, splitMaterial } from '../services/aiJson.js';
 import { h, HttpError } from '../middleware/error.js';
 
 const r = Router();
@@ -210,28 +210,17 @@ r.post('/generate', h(async (req, res) => {
   if (uses.length >= 20) throw new HttpError(429, 'You made a lot of cards with the AI this hour. Try again a bit later.');
   aiUses.set(String(req.userId), [...uses, now]);
 
-  const user = `Make about ${count} flashcards.${req.body?.title ? `\nTitle: ${clean(req.body.title, 200)}` : ''}${req.body?.focus ? `\nFocus on: ${clean(req.body.focus, 300)}` : ''}
-
-Material:
-${spread(text, MAX_AI_TEXT)}`;
-  let upstream;
-  try {
-    upstream = await fetchLLM(`${config.llm.baseUrl}/chat/completions`, {
-      method: 'POST',
-      signal: AbortSignal.timeout(90_000),
-      headers: { 'Content-Type': 'application/json', ...(config.llm.apiKey ? { Authorization: `Bearer ${config.llm.apiKey}` } : {}) },
-      body: JSON.stringify({
-        model, temperature: 0.3, max_tokens: 6000,
-        response_format: { type: 'json_object' },
-        messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }],
-      }),
-    }, { shrinkForBackup: (msgs) => [msgs[0], { role: 'user', content: user.slice(0, 14_000) }] });
-  } catch {
-    throw new HttpError(503, 'The AI is not answering right now. Try again in a minute.');
-  }
-  if (!upstream.ok) throw new HttpError(upstream.status === 429 ? 429 : 502, upstream.status === 429 ? 'The AI is busy. Try again in a minute.' : 'The AI could not make cards this time. Try again.');
-  const data = await upstream.json().catch(() => null);
-  const cards = parseCards(data?.choices?.[0]?.message?.content).slice(0, 60);
+  // Parts of the material are done at the same time (faster for long files)
+  const material = spread(text, MAX_AI_TEXT);
+  const parts = splitMaterial(material, partsFor(count, material.length));
+  const per = parts.map((_, k) => Math.floor(count / parts.length) + (k < count % parts.length ? 1 : 0));
+  const results = await Promise.allSettled(parts.map((part, k) => askJson({
+    system: SYSTEM, maxTokens: Math.min(6000, 400 + per[k] * 160), timeoutMs: 90_000,
+    user: `Make about ${per[k]} flashcards.${req.body?.title ? `\nTitle: ${clean(req.body.title, 200)}` : ''}${parts.length > 1 ? `\nThis is part ${k + 1} of ${parts.length} of the material: only use this part.` : ''}${req.body?.focus ? `\nFocus on: ${clean(req.body.focus, 300)}` : ''}\n\nMaterial:\n${part}`,
+  })));
+  const ok = results.filter((x) => x.status === 'fulfilled');
+  if (!ok.length) throw results[0].reason;
+  const cards = parseCards(JSON.stringify({ cards: ok.flatMap((x) => x.value?.cards || []) })).slice(0, 60);
   if (!cards.length) throw new HttpError(502, 'The AI could not make cards from this. Try a shorter or clearer part.');
   res.json({ cards });
 }));
