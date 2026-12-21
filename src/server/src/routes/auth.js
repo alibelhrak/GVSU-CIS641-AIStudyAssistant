@@ -4,7 +4,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { User, Course, Task, StudySession, StudyLog, Material, Recommendation, Conversation, Note, Folder, Feedback, PushSub, ReminderLog, Group, GroupMessage, Report, GroupMeeting, NoteVersion, NoteMessage, NoteComment, NoteSuggestion, Notification, ChatRead, NoteFile, Contact, DmThread, DirectMessage, CalendarEvent, CalendarLink, ChatFile, Deck, Card, Exam, ExamAttempt, StoredFile, Paper, Highlight, Lecture } from '../models/index.js';
+import { User, Course, Task, StudySession, StudyLog, Material, Recommendation, Conversation, Note, Folder, Feedback, PushSub, ReminderLog, Group, GroupMessage, Report, GroupMeeting, NoteVersion, NoteMessage, NoteComment, NoteSuggestion, Notification, ChatRead, NoteFile, Contact, DmThread, DirectMessage, CalendarEvent, CalendarLink, ChatFile, Deck, Card, Exam, ExamAttempt, StoredFile, Paper, PaperIndex, PaperChat, Highlight, Lecture } from '../models/index.js';
 import { unlink as unlinkZoom } from '../services/zoom.js';
 import { deleteGroups } from './groups.js';
 import { deleteForever } from '../services/trash.js';
@@ -434,7 +434,7 @@ r.delete('/me', requireAuth, h(async (req, res) => {
   await DirectMessage.deleteMany({ thread: { $in: dms.map((t) => t._id) } });
   await DmThread.deleteMany({ users: me });
   await Promise.all([Deck.deleteMany({ user: me }), Card.deleteMany({ user: me }), Exam.deleteMany({ user: me }), ExamAttempt.deleteMany({ user: me }),
-    StoredFile.deleteMany({ user: me }), Paper.deleteMany({ user: me }), Highlight.deleteMany({ user: me }), Lecture.deleteMany({ user: me })]);   // flashcards, practice exams
+    StoredFile.deleteMany({ user: me }), Paper.deleteMany({ user: me }), PaperIndex.deleteMany({ user: me }), PaperChat.deleteMany({ user: me }), Highlight.deleteMany({ user: me }), Lecture.deleteMany({ user: me })]);   // flashcards, practice exams
   await ChatFile.deleteMany({ $or: [{ user: me }, { kind: 'note', ref: { $in: myNotes } }, { kind: 'dm', ref: { $in: dms.map((t) => t._id) } }] });   // pictures and files sent in chats
   await CalendarEvent.deleteMany({ user: me });   // connected calendars
   await CalendarLink.deleteMany({ user: me });

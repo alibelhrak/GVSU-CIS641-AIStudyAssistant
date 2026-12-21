@@ -53,3 +53,24 @@ test('backup Markdown keeps structure and links files', async () => {
   assert.match(md, /- \[x\] done/);
   assert.match(md, /!\[picture\]\(http.*\/api\/note-files\/abc\?k=1\)/);
 });
+
+test('notebook passages keep their page and overlap a little', async () => {
+  const { chunkPaper, cleanCitations } = await import('../src/services/rag.js');
+  const page = (n, s) => `[Page ${n}]\n${s}`;
+  const text = [page(1, 'Intro sentence. '.repeat(120)), page(2, 'Grad-CAM++ reached AOPC 0.41 on deletion. '.repeat(10))].join('\n');
+  const c = chunkPaper({ text });
+  assert.ok(c.length >= 3);
+  assert.equal(c[0].p, 1);
+  assert.ok(c.some((x) => x.p === 2 && x.t.includes('AOPC 0.41')));
+  assert.ok(!c.some((x) => x.t.includes('[Page')));
+  assert.equal(chunkPaper({ text: '', title: 'T', abstract: 'A' })[0].t, 'T\n\nA');
+  assert.equal(cleanCitations('It works [2] and [9] and [1, 3].', 3), 'It works [2] and and [1][3].');
+});
+
+test('a citation points at the sentence that backs the claim', async () => {
+  const { pickQuotes } = await import('../src/services/rag.js');
+  const passages = [{ text: 'We trained a ViT-B/16 on 8,200 patches. On the deletion test, Grad-CAM++ reached AOPC 0.41, higher than LIME. LIME took about 12 seconds per image. The data come from one hospital.' }];
+  const q = pickQuotes('Grad-CAM++ was most faithful (AOPC 0.41) [1]. LIME needed 12 seconds per image [1].', passages).get(1);
+  assert.ok(q.includes('AOPC 0.41') || q.includes('12 seconds'), q);
+  assert.ok(!q.includes('one hospital'), q);
+});

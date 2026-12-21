@@ -23,8 +23,31 @@ async function loadPdf(path) {
   return { pdfjs, doc: await pdfjs.getDocument({ data }).promise };
 }
 
+/** Marks the text-layer pieces that hold a quote (a notebook citation), and scrolls to them */
+const squash = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
+function markQuote(layer, quote) {
+  const spans = [...layer.querySelectorAll('span')].filter((s) => !s.children.length && s.textContent.trim());
+  let all = ''; const owner = [];
+  spans.forEach((s, i) => { const t = squash(s.textContent); all += t; for (let k = 0; k < t.length; k += 1) owner.push(i); });
+  const q = squash(quote);
+  if (!q || !all) return null;
+  // find where the quote starts (try its first 60, then 30 letters, then a later piece of it)
+  let at = -1; let len = q.length;
+  for (const [from, size] of [[0, 60], [0, 30], [Math.floor(q.length / 2), 30]]) {
+    const piece = q.slice(from, from + size);
+    if (piece.length < 12) continue;
+    const i = all.indexOf(piece);
+    if (i >= 0) { at = Math.max(0, i - from); len = q.length; break; }
+  }
+  if (at < 0) return null;
+  const hit = new Set(owner.slice(at, Math.min(owner.length, at + len)));
+  let first = null;
+  for (const i of hit) { spans[i].classList.add('pdf-flash'); first ??= spans[i]; }
+  return first;
+}
+
 /** One page: canvas, selectable text and highlights. Drawn when it comes near the screen. */
-function Page({ pdf, n, scale, width, highlights, onSelect, onPick, focus }) {
+function Page({ pdf, n, scale, width, highlights, onSelect, onPick, focus, flash }) {
   const box = useRef(null); const canvas = useRef(null); const text = useRef(null);
   const [size, setSize] = useState(null);
   const [visible, setVisible] = useState(false);
@@ -57,9 +80,13 @@ function Page({ pdf, n, scale, width, highlights, onSelect, onPick, focus }) {
       text.current.style.setProperty('--total-scale-factor', String(scale));
       layer = new pdf.pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: text.current, viewport: v });
       await layer.render().catch(() => {});
+      if (!stop && flash) {
+        const first = markQuote(text.current, flash);
+        if (first) setTimeout(() => first.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80);
+      }
     })();
     return () => { stop = true; task?.cancel?.(); layer?.cancel?.(); };
-  }, [visible, size, pdf, n, scale]);
+  }, [visible, size, pdf, n, scale, flash]);
 
   const up = () => {
     const sel = window.getSelection();
@@ -96,7 +123,10 @@ function Page({ pdf, n, scale, width, highlights, onSelect, onPick, focus }) {
   );
 }
 
-export default function PdfViewer({ path, title, target, refId, backLink, startPage = 1, onClose }) {
+/**
+ * flash: { page, text } marks a passage (from a notebook citation) on that page and shows it.
+ */
+export default function PdfViewer({ path, title, target, refId, backLink, startPage = 1, flash, onClose }) {
   const { notify } = useData();
   const navigate = useNavigate();
   const [pdf, setPdf] = useState(null);
@@ -105,7 +135,7 @@ export default function PdfViewer({ path, title, target, refId, backLink, startP
   const [list, setList] = useState([]);
   const [pop, setPop] = useState(null);      // a selection waiting for a color
   const [focus, setFocus] = useState(null);
-  const [side, setSide] = useState(window.innerWidth > 900);
+  const [side, setSide] = useState(window.innerWidth > 900 && !flash);
   const [page, setPage] = useState(startPage);
   const scroller = useRef(null);
 
@@ -183,9 +213,10 @@ export default function PdfViewer({ path, title, target, refId, backLink, startP
       <div className="pdf-body">
         <div className="pdf-scroll" ref={scroller} onScroll={onScroll}>
           {error ? <p className="pdf-error">{error}</p> : !pdf ? <div className="fc-center"><span className="thinking"><i /><i /><i /></span></div>
-            : pages.map((n) => <Page key={`${n}-${scale}`} pdf={pdf} n={n} scale={scale} width={600 * scale} highlights={byPage.get(n) || []} focus={focus}
+            : pages.map((n) => <Page key={`${n}-${scale}`} pdf={pdf} n={n} scale={scale} width={600 * scale} highlights={byPage.get(n) || []} focus={focus} flash={flash?.page === n ? flash.text : null}
               onSelect={setPop} onPick={(h) => { setSide(true); setFocus(h.id); }} />)}
-          {pdf && !list.length && <p className="pdf-tip">Tip: select text to highlight it.</p>}
+          {pdf && !list.length && !flash && <p className="pdf-tip">Tip: select text to highlight it.</p>}
+          {pdf && flash && <p className="pdf-tip">The cited passage on page {flash.page} is marked in orange.</p>}
         </div>
         {side && (
           <aside className="pdf-side">

@@ -633,6 +633,8 @@ export const Paper = model('Paper', new Schema({
   pdfName: { type: String, maxlength: 255, default: '' },
   text: { type: String, default: '' },                            // the PDF's text (with [Page N]), for Ask AI
   pageCount: { type: Number, default: 0 },
+  // Notebook guide (services/rag.js): a summary, key points and questions, written once from the paper
+  guide: { type: { summary: String, points: [String], questions: [String], at: Date }, default: undefined },
 }, opts).index({ user: 1, createdAt: -1 }));
 
 /** A highlight in a PDF (a material file or a paper) */
@@ -660,3 +662,21 @@ export const Lecture = model('Lecture', new Schema({
   notes: { type: String, default: '' },             // Markdown
   error: { type: String, maxlength: 500, default: '' },
 }, opts).index({ user: 1, createdAt: -1 }));
+
+/** A paper cut into passages for the notebook (RAG), with their search vectors when available */
+export const PaperIndex = model('PaperIndex', new Schema({
+  user: ref('User'),
+  paper: { type: Schema.Types.ObjectId, ref: 'Paper', required: true, unique: true },
+  sig: { type: String, default: '' },                 // changes when the paper's text changes
+  chunks: { type: [{ _id: false, p: Number, t: String }], default: [] },   // page, text
+  dim: { type: Number, default: 0 },
+  vecs: { type: Buffer, default: null },              // Float32 vectors, one per passage (dim each)
+}, opts));
+
+/** A notebook conversation over a set of papers */
+export const PaperChat = model('PaperChat', new Schema({
+  user: ref('User'),
+  key: { type: String, required: true },              // the papers' ids, sorted, joined
+  papers: [{ type: Schema.Types.ObjectId, ref: 'Paper' }],
+  messages: { type: [{ _id: false, role: { type: String, enum: ['user', 'ai'] }, text: String, cites: { type: [{ _id: false, n: Number, paper: String, page: Number, quote: String }], default: [] }, at: Date }], default: [] },
+}, opts).index({ user: 1, key: 1 }, { unique: true }));

@@ -3,6 +3,7 @@
  * notes and tags; highlight the PDF; and ask the AI questions across your papers.
  *   /papers          the library
  *   /papers/:id      one paper (?page=N opens its PDF at that page)
+ *   /papers/notebook chat with chosen papers, answers only from them (PaperNotebook.jsx)
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -11,7 +12,7 @@ import { useData } from '../lib/store.jsx';
 import { readFile } from '../lib/fileReaders.js';
 import { STYLES, asHtml, plain } from '../lib/citations.js';
 import PdfViewer from '../lib/PdfViewer.jsx';
-import { markdown } from './Chat.jsx';
+import PaperNotebook from './PaperNotebook.jsx';
 import { Icon } from '../icons.jsx';
 
 const authorsShort = (a = []) => (a.length ? `${a[0].family || a[0].given}${a.length === 2 ? ` & ${a[1].family}` : a.length > 2 ? ' et al.' : ''}` : 'Unknown authors');
@@ -182,6 +183,7 @@ function PaperDetail({ id, onChanged, onDeleted }) {
           <div className="pp-actions">
             {p.hasPdf ? <button className="btn primary" type="button" onClick={() => setViewer(1)}><Icon name="file" size={15} /> Read & highlight PDF</button>
               : <button className="btn primary" type="button" onClick={() => pdfInput.current?.click()}><Icon name="upload" size={15} /> Add the PDF</button>}
+            <button className="btn" type="button" onClick={() => navigate(`/papers/notebook?ids=${id}`)}><Icon name="chat" size={15} /> Chat with this paper</button>
             <button className="btn" type="button" onClick={() => setEdit(true)}><Icon name="pencil" size={14} /> Edit details</button>
             <label className="pp-read"><input type="checkbox" checked={p.read} onChange={(e) => save({ read: e.target.checked })} /> Read</label>
             <select value={p.course || ''} onChange={(e) => save({ course: e.target.value || null })} aria-label="Course">
@@ -210,34 +212,21 @@ function PaperDetail({ id, onChanged, onDeleted }) {
   );
 }
 
-/* ---------- Ask the AI ---------- */
+/* ---------- Notebook launcher ---------- */
 function Ask({ papers, selected }) {
-  const { notify } = useData();
+  const navigate = useNavigate();
   const [q, setQ] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [a, setA] = useState(null);
-  const ask = async (e) => {
-    e.preventDefault();
-    if (!q.trim()) return;
-    setBusy(true);
-    try { setA({ q, ...(await api.post('/papers/ask', { question: q, ids: selected.length ? selected : undefined })) }); } catch (err) { notify(err.message); } finally { setBusy(false); }
-  };
-  const withPdf = papers.filter((p) => p.hasPdf && (!selected.length || selected.includes(p.id))).length;
+  const ids = (selected.length ? selected : papers.map((p) => p.id)).slice(0, 20);
+  const open = (e) => { e?.preventDefault(); navigate(`/papers/notebook?ids=${ids.join(',')}${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''}`); };
+  const withPdf = papers.filter((p) => p.hasPdf && ids.includes(p.id)).length;
   return (
     <section className="panel pp-ask">
-      <form onSubmit={ask}>
+      <form onSubmit={open}>
         <Icon name="spark" size={17} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={selected.length ? `Ask about the ${selected.length} selected papers…` : 'Ask across your papers: “Which papers evaluate Grad-CAM++ with deletion/insertion?”'} maxLength={2000} />
-        <button className="btn primary" type="submit" disabled={busy || !q.trim()}>{busy ? 'Reading…' : 'Ask'}</button>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={selected.length ? `Ask the ${selected.length} selected papers…` : 'Ask your papers: “Which papers evaluate Grad-CAM++ with deletion/insertion?”'} maxLength={2000} />
+        <button className="btn primary" type="submit">{q.trim() ? 'Ask' : 'Open notebook'}</button>
       </form>
-      <p className="muted small">{selected.length ? `${selected.length} selected` : `All ${papers.length} papers`} · {withPdf} with a PDF (the others use their abstract). Answers cite the paper and page.</p>
-      {a && (
-        <div className="pp-answer">
-          <p className="pp-q">{a.q}</p>
-          <div className="md" dangerouslySetInnerHTML={{ __html: markdown(a.answer) }} />
-          <div className="pp-sources">{a.sources.map((s) => <Link key={s.id} to={`/papers/${s.id}`}><b>[{s.n}]</b> <span data-no-translate>{s.title}</span></Link>)}</div>
-        </div>
-      )}
+      <p className="muted small">Notebook: answers come only from {selected.length ? `the ${selected.length} selected papers` : papers.length > 20 ? 'your 20 newest papers (tick papers to choose)' : `your ${papers.length} papers`}, with page citations · {withPdf} with a PDF, the others use their abstract.</p>
     </section>
   );
 }
@@ -257,6 +246,7 @@ export default function Papers() {
   const shown = (papers || []).filter((p) => (!tag || p.tags?.includes(tag)) && (!q || `${p.title} ${(p.authors || []).map((a) => a.family).join(' ')} ${p.venue} ${p.year} ${(p.tags || []).join(' ')}`.toLowerCase().includes(q.toLowerCase())));
   const onAdded = (p, open) => { setPapers((l) => [p, ...(l || []).filter((x) => x.id !== p.id)]); if (open) navigate(`/papers/${p.id}`); };
 
+  if (id === 'notebook') return papers ? <PaperNotebook papers={papers} /> : <div className="fc-center"><span className="thinking"><i /><i /><i /></span></div>;
   if (id) return <PaperDetail id={id} key={id} onChanged={(p) => setPapers((l) => (l || []).map((x) => (x.id === p.id ? p : x)))} onDeleted={(pid) => setPapers((l) => (l || []).filter((x) => x.id !== pid))} />;
   const chosen = (papers || []).filter((p) => sel.includes(p.id));
   return (

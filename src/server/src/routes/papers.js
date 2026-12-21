@@ -17,7 +17,8 @@ import { Router } from 'express';
 import multer from 'multer';
 import mongoose from 'mongoose';
 import { config } from '../config.js';
-import { Course, Highlight, Paper } from '../models/index.js';
+import { Course, Highlight, Paper, PaperChat, PaperIndex } from '../models/index.js';
+import { answer, ensureIndex, paperGuide, pickQuotes, retrieve } from '../services/rag.js';
 import { MAX_STORED_FILE, deleteStored, sendStored, storeFiles } from '../services/storage.js';
 import { buildFileContext } from '../services/fileContext.js';
 import { fetchLLM } from '../services/llmGuard.js';
@@ -154,7 +155,68 @@ r.post('/upload', takePdf, h(async (req, res) => {
   const [stored] = await storeFiles(req.userId, 'paper', [{ name: pdfName(req.file), mimeType: 'application/pdf', buffer: req.file.buffer }]);
   const text = String(req.body.text || '').slice(0, MAX_TEXT);
   const p = await Paper.create({ ...d, course: (await courseOf(req, meta.course)) ?? null, user: req.userId, pdf: stored._id, pdfName: stored.name, text, pageCount: Number(req.body.pages) || (text.match(/\[Page \d+\]/g) || []).length });
+  ensureIndex(p).catch(() => {});   // the notebook is ready sooner
   res.status(201).json(view(p));
+}));
+
+/* ---------- Notebook (RAG): answers only from the chosen papers ---------- */
+const nbLimit = hourlyLimit(60);
+const guideLimit = hourlyLimit(30);
+async function papersFor(req, raw) {
+  const ids = [...new Set(String(raw || '').split(',').filter((x) => mongoose.isValidObjectId(x)))].slice(0, 20);
+  if (!ids.length) throw new HttpError(400, 'Choose at least one paper');
+  const list = await Paper.find({ _id: { $in: ids }, user: req.userId });
+  if (!list.length) throw new HttpError(404, 'Paper not found');
+  const order = new Map(ids.map((x, i) => [x, i]));
+  return list.sort((a, b) => order.get(String(a._id)) - order.get(String(b._id)));
+}
+const keyOf = (papers) => papers.map((p) => String(p._id)).sort().join(',');
+const msgView = (m) => ({ role: m.role, text: m.text, cites: m.cites || [], at: m.at });
+
+r.get('/notebook', h(async (req, res) => {
+  const papers = await papersFor(req, req.query.ids);
+  const chat = await PaperChat.findOne({ user: req.userId, key: keyOf(papers) }).lean();
+  res.json({ messages: (chat?.messages || []).map(msgView) });
+}));
+
+r.post('/notebook', h(async (req, res) => {
+  const question = String(req.body?.question || '').trim().slice(0, 2000);
+  if (!question) throw new HttpError(400, 'Ask a question');
+  nbLimit(req.userId);
+  const papers = await papersFor(req, Array.isArray(req.body?.ids) ? req.body.ids.join(',') : req.body?.ids);
+  const key = keyOf(papers);
+  const chat = await PaperChat.findOne({ user: req.userId, key }) || new PaperChat({ user: req.userId, key, papers: papers.map((p) => p._id), messages: [] });
+  const history = chat.messages.slice(-6);
+  const { passages, signal } = await retrieve(papers, question, history.filter((m) => m.role === 'user').map((m) => m.text), papers.length > 1 ? 12 : 9);
+  let text; let cites = [];
+  if (!passages.length) text = 'Your sources have no text yet. Add the PDF of the paper, so its full text can be searched.';
+  else if (!signal && !history.length) text = 'I couldn’t find this in your sources. Try asking with words the paper uses, or check that the right papers are selected.';
+  else {
+    try { text = await answer({ question, history: history.map((m) => ({ role: m.role, text: m.text })), passages }); } catch (err) { throw new HttpError(err.status || 502, err.message); }
+    const quotes = pickQuotes(text, passages);   // the sentences each citation stands on
+    cites = passages.map((p, i) => ({ n: i + 1, paper: p.paper, page: p.page, quote: quotes.get(i + 1) })).filter((c) => c.quote);
+  }
+  const now = new Date();
+  chat.messages.push({ role: 'user', text: question, cites: [], at: now }, { role: 'ai', text, cites, at: now });
+  if (chat.messages.length > 200) chat.messages = chat.messages.slice(-200);
+  await chat.save();
+  res.json({ question: msgView(chat.messages.at(-2)), answer: msgView(chat.messages.at(-1)) });
+}));
+
+r.delete('/notebook', h(async (req, res) => {
+  const papers = await papersFor(req, req.query.ids);
+  await PaperChat.deleteOne({ user: req.userId, key: keyOf(papers) });
+  res.json({ ok: true });
+}));
+
+/** Summary, key points and suggested questions of one paper (written once, then kept) */
+r.post('/:id/guide', h(async (req, res) => {
+  const p = await mine(req);
+  if (p.guide?.summary && !req.body?.again) return res.json(p.guide);
+  guideLimit(req.userId);
+  try { p.guide = await paperGuide(p); } catch (err) { throw new HttpError(err.status || 502, err.message || 'The guide could not be written'); }
+  await p.save();
+  res.json(p.guide);
 }));
 
 r.get('/:id', h(async (req, res) => { res.json(view(await mine(req), req.query.text === '1')); }));
@@ -177,7 +239,9 @@ r.post('/:id/pdf', takePdf, h(async (req, res) => {
   p.pdf = stored._id; p.pdfName = stored.name;
   p.text = String(req.body.text || '').slice(0, MAX_TEXT);
   p.pageCount = Number(req.body.pages) || (p.text.match(/\[Page \d+\]/g) || []).length;
+  p.guide = undefined;
   await p.save();
+  ensureIndex(p).catch(() => {});
   res.json(view(p));
 }));
 
@@ -191,6 +255,7 @@ r.delete('/:id', h(async (req, res) => {
   const p = await mine(req);
   if (p.pdf) await deleteStored([p.pdf]);
   await Highlight.deleteMany({ user: req.userId, target: 'paper', ref: p._id });
+  await PaperIndex.deleteMany({ paper: p._id });
   await p.deleteOne();
   res.json({ ok: true });
 }));

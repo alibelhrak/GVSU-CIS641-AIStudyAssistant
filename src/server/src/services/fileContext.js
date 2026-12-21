@@ -17,7 +17,7 @@ const STOP = new Set(('a an and are as at be but by can do does for from has hav
   + 'that the their them then there these they this to was we what when where which who why will with you your about explain tell '
   + 'please file document pdf slide slides page pages le la les de des du et un une el los las y en que').split(' '));
 
-const words = (s) => (String(s).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter((w) => w.length > 1 && !STOP.has(w));
+export const words = (s) => (String(s).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter((w) => w.length > 1 && !STOP.has(w));
 
 /** Splits a file's text into pieces of about CHUNK characters, each labelled with its page or slide */
 export function chunkFile(file, fileIndex) {
@@ -59,7 +59,7 @@ function namedPlaces(q) {
 }
 
 /** BM25 scores of every piece for the question */
-function score(chunks, query) {
+export function score(chunks, query) {
   const q = [...new Set(words(query))];
   if (!q.length) return chunks.map(() => 0);
   const docs = chunks.map((c) => words(c.text));
