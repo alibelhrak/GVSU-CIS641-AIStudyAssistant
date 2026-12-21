@@ -10,7 +10,8 @@
  */
 import { Router } from 'express';
 import mongoose from 'mongoose';
-import { CalendarEvent, CalendarLink } from '../models/index.js';
+import { CalendarEvent, CalendarLink, EventMove } from '../models/index.js';
+import { eventsBetween, moveKey } from '../services/eventMoves.js';
 import { checkLink, fetchFeed, isSchool, migrateOld, seal, serviceOf, syncCalendar, SYNC_EVERY } from '../services/lms.js';
 import { h, HttpError } from '../middleware/error.js';
 
@@ -40,10 +41,44 @@ r.get('/', h(async (req, res) => {
 r.get('/events', h(async (req, res) => {
   const from = String(req.query.from || ''); const to = String(req.query.to || '');
   if (!DAY.test(from) || !DAY.test(to)) throw new HttpError(400, 'from and to must be dates');
-  const events = await CalendarEvent.find({ user: req.userId, date: { $gte: from, $lte: to } }).sort({ date: 1, start: 1 }).limit(1000).lean();
+  const events = await eventsBetween(req.userId, from, to);
   const cals = new Map((await CalendarLink.find({ user: req.userId }).select('service label').lean()).map((c) => [String(c._id), c]));
   res.json(events.map((e) => ({ id: String(e._id), title: e.title, date: e.date, start: e.start, end: e.end, location: e.location,
+    moved: Boolean(e.moved), fromDate: e.fromDate, fromStart: e.fromStart,
     calendar: cals.get(String(e.cal))?.label || cals.get(String(e.cal))?.service || 'Calendar' })));
+}));
+
+/** Move a calendar event to another day (and time). Only in this app: the calendar it came from is not changed. */
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const plus = (hhmm, min) => { const [h, m] = hhmm.split(':').map(Number); const t = Math.min(23 * 60 + 59, Math.max(0, h * 60 + m + min)); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+const mins = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+r.put('/events/:id/move', h(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Event not found');
+  const e = await CalendarEvent.findOne({ _id: req.params.id, user: req.userId }).lean();
+  if (!e) throw new HttpError(404, 'This calendar just updated. Try again.');
+  const date = String(req.body?.date || '');
+  if (!DAY.test(date)) throw new HttpError(400, 'Choose a date');
+  let start = req.body?.start === undefined ? null : String(req.body.start || '');
+  if (start && !TIME.test(start)) throw new HttpError(400, 'Time must be HH:MM');
+  const key = moveKey(e);
+  const old = await EventMove.findOne({ user: req.userId, cal: e.cal, key }).lean();
+  if (start === null) start = old ? old.start : e.start;   // a new day, same time
+  let end = '';
+  if (start && e.start && e.end) end = plus(start, Math.max(0, mins(e.end) - mins(e.start)));
+  else if (start && !e.start) end = plus(start, 60);       // an all-day event given a time: one hour
+  if (date === e.date && start === e.start && (end === e.end || !start)) {
+    await EventMove.deleteOne({ user: req.userId, cal: e.cal, key });   // back where it started
+    return res.json({ ok: true, moved: false });
+  }
+  await EventMove.updateOne({ user: req.userId, cal: e.cal, key }, { $set: { fromDate: e.date, date, start, end: start ? end : '' } }, { upsert: true });
+  res.json({ ok: true, moved: true, date, start, end });
+}));
+
+r.delete('/events/:id/move', h(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Event not found');
+  const e = await CalendarEvent.findOne({ _id: req.params.id, user: req.userId }).lean();
+  if (e) await EventMove.deleteOne({ user: req.userId, cal: e.cal, key: moveKey(e) });
+  res.json({ ok: true });
 }));
 
 async function run(req, res, cal, status = 200) {
@@ -101,6 +136,7 @@ r.post('/:id/sync', h(async (req, res) => { await run(req, res, await mine(req))
 r.delete('/:id', h(async (req, res) => {
   const cal = await mine(req);
   await CalendarEvent.deleteMany({ cal: cal._id });
+  await EventMove.deleteMany({ cal: cal._id });
   await cal.deleteOne();
   res.json({ calendars: await list(req.userId) });
 }));

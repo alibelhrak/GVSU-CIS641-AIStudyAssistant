@@ -18,6 +18,7 @@
  */
 import { Router } from 'express';
 import { config, chatEnabled } from '../config.js';
+import { eventsBetween } from '../services/eventMoves.js';
 import { Course, Task, StudySession, StudyLog, Recommendation, User, Note, Material, Group, GroupTask, GroupMeeting, CalendarEvent } from '../models/index.js';
 import { h, HttpError } from '../middleware/error.js';
 import { addDays, buildCandidates, daysBetween } from '../services/recommendationEngine.js';
@@ -122,7 +123,7 @@ async function studentContext(userId, today) {
 
   // Events from the student's connected calendars (classes, work…): plan study time around them
   const until = new Date(new Date(`${today}T12:00:00Z`).getTime() + 7 * 86400000).toISOString().slice(0, 10);
-  const busy = await CalendarEvent.find({ user: userId, date: { $gte: today, $lte: until } }).sort({ date: 1, start: 1 }).limit(60).lean();
+  const busy = (await eventsBetween(userId, today, until, 200)).slice(0, 60);
   if (busy.length) {
     lines.push('', 'Busy times from their connected calendars (next 7 days; do not plan study sessions over these):');
     for (const e of busy) lines.push(`- ${e.date} ${e.start ? `${e.start}${e.end ? `-${e.end}` : ''}` : 'all day'}: ${e.title}`);

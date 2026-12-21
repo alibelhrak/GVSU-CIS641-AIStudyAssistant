@@ -161,6 +161,7 @@ export const Task = model('Task', new Schema({
   extUid: { type: String, maxlength: 300 },
   extSource: { type: String, maxlength: 30 },
   extTitle: { type: String, maxlength: 200 },
+  extDue: { type: String, default: '' },   // the due date at the source when last synced; a date the student moved stays until the source moves it
   extCal: { type: Schema.Types.ObjectId, ref: 'CalendarLink' },
 }, opts).index({ user: 1, extUid: 1 }));
 
@@ -492,6 +493,20 @@ export const CalendarEvent = model('CalendarEvent', new Schema({
   end: { type: String, default: '' },
   location: { type: String, default: '', maxlength: 200 },
 }, opts).index({ user: 1, date: 1 }));
+
+/**
+ * A connected-calendar event the student moved to another day or time. Kept apart from CalendarEvent,
+ * which is rebuilt on every sync, and matched by the event's id in its feed and its original date.
+ */
+export const EventMove = model('EventMove', new Schema({
+  user: ref('User'),
+  cal: { type: Schema.Types.ObjectId, ref: 'CalendarLink', required: true },
+  key: { type: String, required: true, maxlength: 420 },   // feed uid (or title) + original date
+  fromDate: { type: String, required: true },
+  date: isoDate,
+  start: { type: String, default: '' },
+  end: { type: String, default: '' },
+}, opts).index({ user: 1, cal: 1, key: 1 }, { unique: true }).index({ user: 1, date: 1 }).index({ user: 1, fromDate: 1 }));
 
 /**
  * A picture or file sent in a chat (study group, shared page, private message). Kept in the database

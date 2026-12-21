@@ -404,22 +404,25 @@ export async function syncCalendar(cal, { save = true } = {}) {
           const norm = (x) => String(x).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
           const twin = await Task.findOne({ user: userId, course: course._id, extUid: { $in: [null, ''] }, $or: [{ title: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }, { type, dueDate: at.date }] }).lean();
           if (twin && (norm(twin.title) === norm(title) || twin.dueDate === at.date)) {
-            await Task.updateOne({ _id: twin._id }, { $set: { extUid: uid, extSource: cal.service || serviceOf(url), extTitle: title, ...(cal._id ? { extCal: cal._id } : {}) } });
-            prev = { ...twin, extTitle: twin.title === title ? title : twin.title, title: twin.title };
+            await Task.updateOne({ _id: twin._id }, { $set: { extDue: at.date, extUid: uid, extSource: cal.service || serviceOf(url), extTitle: title, ...(cal._id ? { extCal: cal._id } : {}) } });
+            prev = { ...twin, extDue: at.date, extTitle: twin.title === title ? title : twin.title, title: twin.title };
             existing.set(uid, prev);
           }
         }
         if (!prev) {
           await Task.create({
-            user: userId, course: course._id, title, type, dueDate: at.date,
+            user: userId, course: course._id, title, type, dueDate: at.date, extDue: at.date,
             priority: type === 'Exam' ? 'high' : 'med', hoursNeeded: type === 'Exam' ? 6 : type === 'Project' ? 5 : type === 'Quiz' ? 2 : 3,
             extUid: uid, extSource: cal.service || serviceOf(url), extTitle: title, ...(cal._id ? { extCal: cal._id } : {}),
           });
           added += 1;
-        } else if (!prev.done && (prev.dueDate !== at.date || prev.extTitle !== title)) {
-          // Moved or renamed at the source. Keep the student's own changes to the title, hours and priority.
-          await Task.updateOne({ _id: prev._id }, { $set: { dueDate: at.date, ...(prev.title === prev.extTitle ? { title } : {}), extTitle: title } });
-          updated += 1;
+        } else {
+          // Moved or renamed at the source. Keep the student's own changes (title, hours, priority, and a date they moved).
+          const srcMoved = prev.extDue ? prev.extDue !== at.date : prev.dueDate !== at.date;
+          if (!prev.done && (srcMoved || prev.extTitle !== title)) {
+            await Task.updateOne({ _id: prev._id }, { $set: { ...(srcMoved ? { dueDate: at.date } : {}), extDue: at.date, ...(prev.title === prev.extTitle ? { title } : {}), extTitle: title } });
+            updated += 1;
+          } else if (prev.extDue !== at.date) await Task.updateOne({ _id: prev._id }, { $set: { extDue: at.date } });
         }
       }
     }
