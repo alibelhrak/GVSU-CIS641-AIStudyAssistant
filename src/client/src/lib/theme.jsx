@@ -53,6 +53,9 @@ const resolve = (theme) => (theme === 'system' ? (systemDark() ? 'dark' : 'light
 
 const ThemeContext = createContext(null);
 export const useTheme = () => useContext(ThemeContext);
+const BAR = { light: '#ffffff', dark: '#191919', paper: '#fbf8f1', midnight: '#0e1322' };
+/** Set right before a theme or accent change the person made, so only that change cross-fades */
+const fade = () => { fade.on = true; };
 
 export function ThemeProvider({ children }) {
   const [theme, setThemeState] = useState(() => read(KEY_THEME, 'system'));
@@ -63,7 +66,20 @@ export function ThemeProvider({ children }) {
 
   // Apply the theme to <html data-theme="..."> and follow the OS when "System" is chosen
   useEffect(() => {
-    const apply = () => { document.documentElement.dataset.theme = resolve(theme); };
+    const apply = () => {
+      const t = resolve(theme);
+      const html = document.documentElement;
+      if (html.dataset.theme === t) return;
+      const swap = () => {
+        html.dataset.theme = t;
+        // the installed app's title bar and the phone's status bar follow the theme
+        document.querySelector('meta[name=theme-color]')?.setAttribute('content', BAR[t] || '#ffffff');
+      };
+      // cross-fade the whole screen where the browser can; otherwise switch at once
+      if (fade.on && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(swap);
+      else swap();
+      fade.on = false;
+    };
     apply();
     if (theme !== 'system') return undefined;
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -84,16 +100,9 @@ export function ThemeProvider({ children }) {
     html.dataset.width = prefs.width;
   }, [prefs.font, prefs.size, prefs.motion, prefs.density, prefs.width]);
 
-  // Fade colors smoothly only while switching, so normal hovers stay snappy
-  const fade = () => {
-    const html = document.documentElement;
-    html.classList.add('theming');
-    clearTimeout(fade.t);
-    fade.t = setTimeout(() => html.classList.remove('theming'), 450);
-  };
 
   const setTheme = useCallback((t) => { fade(); setThemeState(t); save(KEY_THEME, t); }, []);
-  const setAccent = useCallback((a) => { fade(); setAccentState(a); save(KEY_ACCENT, a); }, []);
+  const setAccent = useCallback((a) => { setAccentState(a); save(KEY_ACCENT, a); }, []);
   const setPref = useCallback((key, value) => {
     if (!(key in PREF_DEFAULTS)) return;
     setPrefsState((p) => ({ ...p, [key]: value }));

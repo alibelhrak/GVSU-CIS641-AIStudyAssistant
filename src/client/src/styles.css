@@ -64,10 +64,8 @@
   --side-w: 252px;
 }
 
-/* Smooth color change while the theme is being switched */
-html.theming, html.theming *, html.theming *::before, html.theming *::after {
-  transition: background-color .4s ease, color .4s ease, border-color .4s ease, fill .4s ease !important;
-}
+/* Theme switch: a cross-fade of the whole screen (lib/theme.jsx, View Transitions), so no part can keep the old colors */
+::view-transition-old(root),::view-transition-new(root){animation-duration:.32s;animation-timing-function:ease}
 
 /* ---------- Base ---------- */
 *{box-sizing:border-box}
