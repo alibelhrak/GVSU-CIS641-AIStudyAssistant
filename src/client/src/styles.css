@@ -2316,3 +2316,14 @@ html[data-theme="dark"] .btn.ai-remove,html[data-theme="midnight"] .btn.ai-remov
 .ff-scene-btn.on{box-shadow:0 0 0 2px var(--ff-a)}
 @media (max-width:640px){.ff{padding:14px 14px calc(22px + env(safe-area-inset-bottom))}.ff-face{--sz:min(80vw,62vh)}.ff-btn{height:44px;padding:0 18px}}
 @media (prefers-reduced-motion:reduce){.ff,.ff-flip-num,.ff-scene-aurora{animation:none}}
+/* Contact us (pages/Contact.jsx) */
+.contact-form{display:grid;gap:14px;margin-top:18px;max-width:640px}
+.contact-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.contact-form textarea{resize:vertical;min-height:150px}
+.contact-form .btn{justify-self:start}
+.contact-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.contact-err{margin:0;color:#b91c1c;font-size:.9rem}
+.contact-done{display:flex;gap:14px;align-items:flex-start;padding:18px;border-radius:14px;background:color-mix(in srgb,#16a34a 10%,transparent);margin-top:14px}
+.contact-done svg{color:#16a34a;flex:none;margin-top:2px}
+.contact-done p{margin:4px 0 0}
+@media (max-width:600px){.contact-row{grid-template-columns:1fr}}

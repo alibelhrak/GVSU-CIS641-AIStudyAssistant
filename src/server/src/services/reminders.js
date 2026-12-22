@@ -1,7 +1,7 @@
 /**
  * Reminders: a morning summary, deadline alerts, "your study session starts soon" and a Sunday progress email.
  *
- * runReminders() is called every 15 minutes by a scheduler (see .github/workflows/reminders.yml), because Render's
+ * runReminders() is called every 30 minutes by a scheduler (see .github/workflows/reminders.yml), because Render's
  * free server sleeps and cannot keep its own timer. Each run looks at every student who turned reminders on,
  * works out their local time, and sends what is due. ReminderLog remembers what was sent, so a late or repeated
  * run never sends the same reminder twice.

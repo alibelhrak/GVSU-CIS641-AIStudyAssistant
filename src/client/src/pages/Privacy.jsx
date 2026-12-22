@@ -5,7 +5,6 @@ import { useAuth } from '../lib/auth.jsx';
 import { Icon } from '../icons.jsx';
 
 const UPDATED = 'November 26, 2026';
-const REPO = 'https://github.com/alibelhrak/GVSU-CIS641-AIStudyAssistant';
 
 /** Delete the account (shown only when signed in) */
 export function DeleteAccount() {
@@ -109,7 +108,7 @@ export default function Privacy() {
         <p>Using the app also means agreeing to the <Link to="/terms">Terms of Service</Link> and the <Link to="/guidelines">community guidelines</Link>.</p>
 
         <h2>Changes and contact</h2>
-        <p>If this policy changes, the date at the top changes too. For questions or requests, open an issue on the project's <a href={`${REPO}/issues`} target="_blank" rel="noopener noreferrer">GitHub page</a>.</p>
+        <p>If this policy changes, the date at the top changes too. For questions or requests, <Link to="/contact?topic=Privacy or my data">contact us</Link>.</p>
       </article>
     </div>
   );

@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Connections from './pages/Connections.jsx';
+import Contact from './pages/Contact.jsx';
 import OAuthConsent, { AFTER_LOGIN } from './pages/OAuthConsent.jsx';
 import { useAuth } from './lib/auth.jsx';
 import { DataProvider, useData } from './lib/store.jsx';
@@ -359,6 +360,7 @@ export default function App() {
   if (pathname === '/privacy') return <Privacy />;
   if (pathname === '/guidelines') return <Guidelines />;
   if (pathname === '/terms') return <Terms />;
+  if (pathname === '/contact') return <Contact />;
   // A page shared to the web: readable by anyone, signed in or not
   if (pathname.startsWith('/p/')) return <Suspense fallback={null}><Routes><Route path="/p/:id" element={<PublicNote />} /></Routes></Suspense>;
   // Signed out: welcome page, sign in and sign up

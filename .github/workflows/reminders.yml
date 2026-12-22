@@ -1,5 +1,6 @@
 # Sends study reminders (emails and push notifications).
-# Render's free server sleeps when nobody uses the app, so this wakes it every 15 minutes
+# Render's free server sleeps when nobody uses the app, so this wakes it every 30 minutes
+# (every 30 keeps a private repository within GitHub's 2,000 free Actions minutes a month)
 # and asks it to send whatever is due. Set up once in GitHub: Settings → Secrets and variables → Actions:
 #   Secret   CRON_SECRET  the same long random text as CRON_SECRET on Render
 #   Variable APP_URL      (optional) the site address, if it is not the one below
@@ -7,7 +8,7 @@ name: Study reminders
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 
 jobs:

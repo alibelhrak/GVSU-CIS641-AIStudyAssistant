@@ -38,6 +38,7 @@ import peopleRoutes from './routes/people.js';
 import lmsRoutes from './routes/lms.js';
 import messageRoutes from './routes/messages.js';
 import mcpRoutes from './routes/mcp.js';
+import contactRoutes from './routes/contact.js';
 import { oauthRoutes, publicOAuth, wellKnown } from './routes/oauth.js';
 
 export function createApp() {
@@ -50,7 +51,8 @@ export function createApp() {
   // Claude, ChatGPT and other AI apps (MCP): the endpoint, how to sign in, and the sign-in itself
   app.use('/mcp', mcpRoutes);
   app.use('/.well-known', wellKnown);
-  app.use('/api/oauth', publicOAuth);           // register, token, revoke, consent-page check (no login)
+  app.use('/api/oauth', publicOAuth);
+  app.use('/api/contact', contactRoutes);       // the Contact us form (no login needed)           // register, token, revoke, consent-page check (no login)
   app.use('/api/reminders', publicReminders);   // the scheduler and the email unsubscribe link (no login)
   app.use('/api/public', publicRoutes);         // pages shared to the web (no login)
   app.use('/api/zoom', publicZoom);             // Zoom sends students back here after linking, and its webhook (no login)

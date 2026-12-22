@@ -773,9 +773,7 @@ export default function Landing() {
           <Link to="/terms">Terms</Link>
           <Link to="/guidelines">Community guidelines</Link>
           <a href={STORE_URL} target="_blank" rel="noopener noreferrer"><WinLogo /> Microsoft Store</a>
-          <a href="https://github.com/alibelhrak/GVSU-CIS641-AIStudyAssistant" target="_blank" rel="noopener noreferrer">
-            <Icon name="github" size={16} /> Source on GitHub
-          </a>
+          <Link to="/contact">Contact us</Link>
         </span>
       </footer>
     </div>

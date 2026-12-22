@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../icons.jsx';
 
 const UPDATED = 'November 26, 2026';
-const REPO = 'https://github.com/alibelhrak/GVSU-CIS641-AIStudyAssistant';
 
 /** Terms of Service: the agreement a student accepts when creating an account */
 export default function Terms() {
@@ -46,7 +45,7 @@ export default function Terms() {
         <ul>
           <li>Anyone can report content that breaks these terms or the guidelines with the 🚩 Report button. Reports are reviewed, and content may be removed or unshared.</li>
           <li>Accounts that seriously or repeatedly break these terms may be suspended or closed. Content that seems illegal may be reported to the authorities.</li>
-          <li><b>Copyright:</b> if you think content in the app uses your work without permission, report it in the app or open an issue on the project's <a href={`${REPO}/issues`} target="_blank" rel="noopener noreferrer">GitHub page</a> with a link to the content and proof that you own the work. It will be removed if the claim is valid.</li>
+          <li><b>Copyright:</b> if you think content in the app uses your work without permission, report it in the app or <Link to="/contact?topic=Copyright">contact us</Link> with a link to the content and proof that you own the work. It will be removed if the claim is valid.</li>
           <li>You can stop using the app and delete your account at any time from Settings or the <Link to="/privacy#delete-account">privacy page</Link>.</li>
         </ul>
 
@@ -63,7 +62,7 @@ export default function Terms() {
         <p>These terms may be updated as the app changes. The date at the top shows the latest version. If a change is important, the app will tell you. Using the app after a change means you accept the new terms.</p>
 
         <h2>10. Law and contact</h2>
-        <p>These terms are governed by the laws of the State of Michigan, USA, without regard to its conflict-of-law rules. For questions, open an issue on the project's <a href={`${REPO}/issues`} target="_blank" rel="noopener noreferrer">GitHub page</a>.</p>
+        <p>These terms are governed by the laws of the State of Michigan, USA, without regard to its conflict-of-law rules. For questions, <Link to="/contact">contact us</Link>.</p>
       </article>
     </div>
   );

@@ -29,7 +29,6 @@ const START_PAGES = [
   { id: 'tasks', label: 'Assignments & Exams' },
 ];
 const STORE_URL = 'https://apps.microsoft.com/detail/9PJZX6KSS8TH';
-const REPO_URL = 'https://github.com/alibelhrak/GVSU-CIS641-AIStudyAssistant';
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const MOD = isMac ? '⌘' : 'Ctrl';
 
@@ -457,7 +456,7 @@ function About() {
       </div>
       <div className="set-links">
         <a className="btn" href={STORE_URL} target="_blank" rel="noopener noreferrer"><Icon name="download" size={15} /> Microsoft Store</a>
-        <a className="btn" href={REPO_URL} target="_blank" rel="noopener noreferrer"><Icon name="github" size={15} /> Source on GitHub</a>
+        <a className="btn" href="/contact" target="_blank" rel="noopener"><Icon name="mail" size={15} /> Contact us</a>
       </div>
       <h3 className="set-h">Keyboard shortcuts</h3>
       <div className="set-keys">

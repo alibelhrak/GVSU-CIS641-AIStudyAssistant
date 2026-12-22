@@ -20,7 +20,7 @@ const same = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.fr
 /* ---------- No login needed ---------- */
 export const publicReminders = Router();
 
-// The scheduler (GitHub Actions) calls this every 15 minutes with the CRON_SECRET
+// The scheduler (GitHub Actions) calls this every 30 minutes with the CRON_SECRET
 publicReminders.post('/run', h(async (req, res) => {
   const key = String(req.get('x-cron-secret') || '');
   if (!config.cronSecret || !same(key, config.cronSecret)) throw new HttpError(403, 'Wrong or missing cron secret');
