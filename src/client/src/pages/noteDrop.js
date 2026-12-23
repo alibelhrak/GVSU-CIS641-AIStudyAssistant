@@ -74,7 +74,12 @@ async function smallerPicture(file) {
 }
 
 async function store(noteId, file) {
-  if (file.size > 10 * 1048576) throw new Error(`${file.name} is larger than 10 MB. Put big files in Materials and link them here.`);
+  if (file.size > 15 * 1048576) {
+    const mb = Math.round(file.size / 1048576);
+    throw new Error(file.type.startsWith('video/')
+      ? `This video is ${mb} MB; videos in notes can be up to 15 MB. Make it shorter or smaller, or put it on Google Drive or YouTube and paste the link into the page.`
+      : `${file.name} is ${mb} MB; files in notes can be up to 15 MB. Put it on Google Drive or OneDrive and paste the link into the page.`);
+  }
   const form = new FormData();
   form.append('note', noteId);
   form.append('file', file, file.name);

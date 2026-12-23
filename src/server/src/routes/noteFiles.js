@@ -16,7 +16,7 @@ import { noteAccess, canEdit } from '../services/access.js';
  * The file's address carries a signature (k), like a shared-link: everyone who can open the page can
  * open its files, including people it is shared with, and nobody can guess another file's address.
  */
-export const MAX_NOTE_FILE = 10 * 1024 * 1024;        // 10 MB per file
+export const MAX_NOTE_FILE = 15 * 1024 * 1024;        // 15 MB per file (one database record holds 16 MB at most)
 export const MAX_USER_FILES = 100 * 1024 * 1024;      // 100 MB per student (the free database is 512 MB)
 
 const sign = (id) => crypto.createHmac('sha256', config.jwtSecret).update(`note-file:${id}`).digest('hex').slice(0, 32);
@@ -63,7 +63,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX
 /** Adding a file needs a login and the right to edit the page */
 const r = Router();
 r.post('/', (req, res, next) => upload.single('file')(req, res, (err) => {
-  if (err?.code === 'LIMIT_FILE_SIZE') return next(new HttpError(413, `Files in notes can be up to ${MAX_NOTE_FILE / 1048576} MB. Put bigger files in Materials.`));
+  if (err?.code === 'LIMIT_FILE_SIZE') return next(new HttpError(413, `Files in notes can be up to ${MAX_NOTE_FILE / 1048576} MB. For a longer video, put it on Google Drive or YouTube and add the link to the page.`));
   return next(err);
 }), h(async (req, res) => {
   const file = req.file;

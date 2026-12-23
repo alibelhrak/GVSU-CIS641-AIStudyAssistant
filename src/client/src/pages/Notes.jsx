@@ -535,7 +535,14 @@ function NoteEditor({ note, dark, onChange, onReady, onAi, onComment, onNewDatab
   const { user } = useAuth();
   const { notify } = useData();
   const latest = useRef(null);   // the page as last typed, so switching code theme keeps everything
-  const upload = useMemo(() => makeUploader(note.id), [note.id]);
+  // The editor shows no message when an upload fails, so say why (too big, no connection…)
+  const upload = useMemo(() => {
+    const up = makeUploader(note.id);
+    return async (file) => {
+      if (file.size > 3 * 1048576) notify(`Uploading ${file.name}…`);
+      try { return await up(file); } catch (err) { notify(err.message || 'The file could not be uploaded. Try again.'); throw err; }
+    };
+  }, [note.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useCodeTheme(codeTheme);
 
   // ---- Live co-editing (shared pages): the page comes from the shared room instead ----
