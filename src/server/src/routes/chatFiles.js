@@ -6,8 +6,8 @@
  *                                   → { id, url, name, mimeType, size, w, h }
  *   GET  /api/chat-files/:id?k=…    (no login) the file, by its signed address
  *
- * The upload is checked against the chat (you must be in it), and counts toward the same 100 MB per
- * student as files in notes. It is linked to a message when that message is sent (attachFiles below).
+ * The upload is checked against the chat (you must be in it), and counts toward the same limit per
+ * student as files in notes (MAX_USER_FILES). It is linked to a message when that message is sent (attachFiles below).
  */
 import crypto from 'node:crypto';
 import { Router } from 'express';
@@ -16,10 +16,10 @@ import mongoose from 'mongoose';
 import { config } from '../config.js';
 import { ChatFile, DmThread, Group, NoteFile, User } from '../models/index.js';
 import { noteAccess, isShared } from '../services/access.js';
+import { MAX_USER_FILES } from '../services/storage.js';
 import { h, HttpError } from '../middleware/error.js';
 
 export const MAX_CHAT_FILE = 10 * 1024 * 1024;     // 10 MB per file
-const MAX_USER_FILES = 100 * 1024 * 1024;          // shared with files in notes (the free database is 512 MB)
 export const MAX_FILES_PER_MESSAGE = 10;
 
 const sign = (id) => crypto.createHmac('sha256', config.jwtSecret).update(`chat-file:${id}`).digest('hex').slice(0, 32);
@@ -128,7 +128,7 @@ r.post('/', (req, res, next) => upload.single('file')(req, res, (err) => {
     NoteFile.aggregate([{ $match: { user: new mongoose.Types.ObjectId(String(req.userId)) } }, { $group: { _id: null, n: { $sum: '$size' } } }]),
   ]);
   if ((a[0]?.n || 0) + (b[0]?.n || 0) + req.file.size > MAX_USER_FILES) {
-    throw new HttpError(413, 'You have used your 100 MB of files. Delete some old chat files or files in notes first.');
+    throw new HttpError(413, `You have used your ${MAX_USER_FILES / 1048576} MB of files. Delete some old chat files or files in notes first.`);
   }
   const name = String(Buffer.from(req.file.originalname || 'file', 'latin1').toString('utf8')).replace(/[\\/\0]/g, '_').slice(0, 200) || 'file';
   const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) < 20000 ? Math.round(Number(v)) : undefined);

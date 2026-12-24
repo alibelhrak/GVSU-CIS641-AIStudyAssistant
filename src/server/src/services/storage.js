@@ -1,13 +1,15 @@
 /**
  * Files kept in the database (StoredFile): material files and paper PDFs. Render's free disk is wiped
  * on every redeploy, so a file saved there would disappear; the database keeps it.
- * Each student has up to MAX_STORED (150 MB) for these, on top of the 100 MB for files in notes and chats.
+ * Each student has up to MAX_STORED (150 MB) for these, on top of MAX_USER_FILES (200 MB) for files in notes and chats.
+ * All students share one database (512 MB on the free plan), so check its size before raising these.
  */
 import mongoose from 'mongoose';
 import { StoredFile } from '../models/index.js';
 import { HttpError } from '../middleware/error.js';
 
 export const MAX_STORED = Number(process.env.MAX_STORED_MB || 150) * 1024 * 1024;
+export const MAX_USER_FILES = Number(process.env.MAX_USER_FILES_MB || 200) * 1024 * 1024;   // notes + chats, per student
 export const MAX_STORED_FILE = 15 * 1024 * 1024;   // one file (a database record holds 16 MB at most)
 
 export async function storedBytes(userId) {
