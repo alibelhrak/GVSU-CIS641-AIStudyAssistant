@@ -30,6 +30,7 @@ import { canRun, runCode } from '../lib/runCode.js';
 import { codeGhostExtension, handleCodeKey, hideGhost, showGhost, suggestionRequest } from '../lib/codeEditing.js';
 import { useData } from '../lib/store.jsx';
 import { makeUploader, goesIntoPage, insertFiles, pickFiles, moveInlineFiles } from './noteDrop.js';
+import NoteOutline from '../lib/NoteOutline.jsx';
 import { useTheme } from '../lib/theme.jsx';
 import { useResizable } from '../lib/resize.jsx';
 import { useLive, colorFor } from '../lib/live.js';
@@ -817,6 +818,7 @@ function NoteEditor({ note, dark, onChange, onReady, onAi, onComment, onNewDatab
       {!readOnly && <SuggestionMenuController triggerCharacter="@" getItems={getMentions} suggestionMenuComponent={MentionMenu} />}
       <FormattingToolbarController formattingToolbar={Toolbar} />
     </BlockNoteView>
+    {!waiting && <NoteOutline editor={editor} noteId={note.id} wrap={wrap} canSummarize={Boolean(user)} />}
     </div>
   );
 }

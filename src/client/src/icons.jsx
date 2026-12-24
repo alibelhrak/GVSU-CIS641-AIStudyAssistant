@@ -1,5 +1,7 @@
 // Small line icons (24x24, drawn with the current text color)
 const PATHS = {
+  list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  collapse: 'M14 10l6-6M14 10V5.5M14 10h4.5M10 14l-6 6M10 14v4.5M10 14H5.5',
   code: 'M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5M13.5 5l-3 14',
   terminal: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM7 10l3 2-3 2M12.5 15h4',
   library: 'M5 4h3v16H5zM10 4h3v16h-3zM15.2 5.3l2.9-.8 3.9 14.6-2.9.8z',

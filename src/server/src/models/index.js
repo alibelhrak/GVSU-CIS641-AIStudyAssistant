@@ -724,3 +724,10 @@ export const OAuthGrant = model('OAuthGrant', new Schema({
   refreshHash: { type: String, default: null, index: true },
   lastUsedAt: { type: Date, default: null },
 }, opts).index({ codeHash: 1 }));   // user is indexed by ref()
+
+/** One-line summaries of a page's sections, for the outline beside the page (routes/noteOutline.js). key = hash of the section */
+export const NoteSummary = model('NoteSummary', new Schema({
+  note: { type: Schema.Types.ObjectId, ref: 'Note', required: true },
+  key: { type: String, required: true, maxlength: 40 },
+  summary: { type: String, default: '', maxlength: 300 },
+}, opts).index({ note: 1, key: 1 }, { unique: true }));

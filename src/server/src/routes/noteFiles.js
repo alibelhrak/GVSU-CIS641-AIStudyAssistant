@@ -6,7 +6,6 @@ import { config } from '../config.js';
 import { NoteFile } from '../models/index.js';
 import { h, HttpError } from '../middleware/error.js';
 import { noteAccess, canEdit } from '../services/access.js';
-import { MAX_USER_FILES } from '../services/storage.js';
 
 /**
  * Files dropped into a note: PDFs, slides, audio, video, any file.
@@ -18,6 +17,7 @@ import { MAX_USER_FILES } from '../services/storage.js';
  * open its files, including people it is shared with, and nobody can guess another file's address.
  */
 export const MAX_NOTE_FILE = 15 * 1024 * 1024;        // 15 MB per file (one database record holds 16 MB at most)
+export const MAX_USER_FILES = 100 * 1024 * 1024;      // 100 MB per student (the free database is 512 MB)
 
 const sign = (id) => crypto.createHmac('sha256', config.jwtSecret).update(`note-file:${id}`).digest('hex').slice(0, 32);
 const same = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));

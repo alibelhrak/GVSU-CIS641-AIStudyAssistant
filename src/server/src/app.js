@@ -39,6 +39,7 @@ import lmsRoutes from './routes/lms.js';
 import messageRoutes from './routes/messages.js';
 import mcpRoutes from './routes/mcp.js';
 import contactRoutes from './routes/contact.js';
+import noteOutlineRoutes from './routes/noteOutline.js';
 import { oauthRoutes, publicOAuth, wellKnown } from './routes/oauth.js';
 
 export function createApp() {
@@ -82,16 +83,17 @@ export function createApp() {
   app.use('/api/messages', messageRoutes);        // private chats between two people
   app.use('/api/calendars', lmsRoutes);           // connected calendars: Blackboard, Google, Outlook, Apple…
   app.use('/api/zoom', zoomRoutes);
-  app.use('/api/links', linkRoutes);
-  app.use('/api/search', searchRoutes);
-  app.use('/api/notifications', notificationRoutes);   // the 🔔 inbox          // Quick Find (Ctrl+K)            // link previews for Web bookmark blocks
+  app.use('/api/links', linkRoutes);             // link previews for Web bookmark blocks
+  app.use('/api/search', searchRoutes);           // Quick Find (Ctrl+K)
+  app.use('/api/notifications', notificationRoutes);   // the 🔔 inbox
   app.use('/api/reminders', reminderRoutes);
   app.use('/api/flashcards', flashcardRoutes);
   app.use('/api/exams', examRoutes);
   app.use('/api/papers', paperRoutes);              // paper library: DOI/arXiv/PDF, citations, Ask AI over papers
   app.use('/api/highlights', highlightRoutes);      // highlights in PDFs (materials and papers)
-  app.use('/api/lectures', lectureRoutes);
-  app.use('/api/oauth', oauthRoutes);               // Allow on the consent page; connected AI apps in Settings          // lecture recordings → transcript → notes                // practice exams written by the AI, graded, with weak topics      // flashcard decks and spaced-repetition reviews
+  app.use('/api/lectures', lectureRoutes);         // lecture recordings → transcript → notes
+  app.use('/api/oauth', oauthRoutes);             // Allow on the consent page; connected AI apps in Settings
+  app.use('/api/note-outline', noteOutlineRoutes);   // summaries for the outline beside a page
 
   // Online (Render): also serve the built React app from client/dist.
   // Every address that is not /api gets index.html, so React Router can show the right page.
