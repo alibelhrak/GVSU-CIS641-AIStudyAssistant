@@ -1,6 +1,9 @@
 import mongoose from 'mongoose';
+import { cleanCloudOnDelete } from '../services/cloud.js';
 
 const { Schema, model } = mongoose;
+// File records also remove their cloud copy when deleted (services/cloud.js)
+const fileModel = (name, schema) => { cleanCloudOnDelete(schema); return model(name, schema); };
 
 // A link to another record (for example, the course a task belongs to)
 const ref = (name) => ({ type: Schema.Types.ObjectId, ref: name, required: true, index: true });
@@ -402,13 +405,14 @@ export const Notification = model('Notification', new Schema({
  * A file dropped into a note (PDF, slides, audio, any file). Kept in the database, not on disk,
  * because the server's disk is wiped on every deploy. Pictures stay inside the note itself.
  */
-export const NoteFile = model('NoteFile', new Schema({
+export const NoteFile = fileModel('NoteFile', new Schema({
   user: ref('User'),                                                         // who added it (their storage)
   note: ref('Note'),                                                         // the page it was added to
   name: { type: String, required: true, maxlength: 255 },
   mimeType: { type: String, default: 'application/octet-stream', maxlength: 150 },
   size: { type: Number, required: true },
-  data: { type: Buffer, required: true },
+  data: { type: Buffer },   // the bytes, when not in cloud storage
+  cloud: { type: { _id: false, p: String, key: String }, default: undefined },   // services/cloud.js: which service (r2/b2) and object
 }, opts));
 
 /** A comment thread on a piece of text in a note (the text is marked with the thread's id) */
@@ -513,7 +517,7 @@ export const EventMove = model('EventMove', new Schema({
  * because Render's disk is wiped on every restart. `message` is set once the message is sent;
  * files never sent are removed after a day.
  */
-export const ChatFile = model('ChatFile', new Schema({
+export const ChatFile = fileModel('ChatFile', new Schema({
   user: ref('User'),
   kind: { type: String, enum: ['group', 'note', 'dm'], required: true },
   ref: { type: Schema.Types.ObjectId, required: true },
@@ -523,7 +527,8 @@ export const ChatFile = model('ChatFile', new Schema({
   size: { type: Number, required: true },
   w: Number,
   h: Number,
-  data: { type: Buffer, required: true },
+  data: { type: Buffer },   // the bytes, when not in cloud storage
+  cloud: { type: { _id: false, p: String, key: String }, default: undefined },   // services/cloud.js: which service (r2/b2) and object
 }, opts).index({ message: 1 }).index({ kind: 1, ref: 1 }));
 
 /** A set of flashcards (made by hand, or by the AI from a page, a file or pasted text) */
@@ -615,13 +620,14 @@ export const BoardCard = model('BoardCard', new Schema({
 }, opts).index({ group: 1, status: 1, rank: 1 }));
 
 /** A file kept in the database: material files and paper PDFs (Render's disk is wiped on each redeploy) */
-export const StoredFile = model('StoredFile', new Schema({
+export const StoredFile = fileModel('StoredFile', new Schema({
   user: ref('User'),
   kind: { type: String, enum: ['material', 'paper'], required: true },
   name: { type: String, maxlength: 255 },
   mimeType: { type: String, maxlength: 150, default: 'application/octet-stream' },
   size: Number,
-  data: { type: Buffer, required: true },
+  data: { type: Buffer },   // the bytes, when not in cloud storage
+  cloud: { type: { _id: false, p: String, key: String }, default: undefined },   // services/cloud.js: which service (r2/b2) and object
 }, opts));
 
 /** A paper in the student's library */

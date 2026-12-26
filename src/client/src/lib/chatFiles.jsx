@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { fileLimits, mb } from './fileLimits.js';
 import { api } from './api.js';
 import { t } from './i18n.jsx';
 import { Icon } from '../icons.jsx';
@@ -64,7 +65,8 @@ export function useAttachments(kind, chatRef) {
       put((l) => [...l, { key, name: raw.name || 'file', size: raw.size, type: raw.type, preview, status: 'up' }]);
       (async () => {
         const { file, w, h } = await shrink(raw);
-        if (file.size > MAX_FILE) { patch(key, { status: 'err', error: t('Too big (10 MB at most)') }); return; }
+        const { chat: most } = await fileLimits();
+        if (file.size > most) { patch(key, { status: 'err', error: t('Too big ({n} MB at most)', { n: mb(most) }) }); return; }
         const fd = new FormData();
         fd.append('kind', kind); fd.append('ref', chatRef);
         if (w) { fd.append('w', w); fd.append('h', h); }

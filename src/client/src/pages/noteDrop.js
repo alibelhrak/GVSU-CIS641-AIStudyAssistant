@@ -1,5 +1,6 @@
 import { codeBlockOptions } from '@blocknote/code-block';
 import { api } from '../lib/api.js';
+import { fileLimits, mb } from '../lib/fileLimits.js';
 
 /**
  * Dropping files on a note.
@@ -74,11 +75,12 @@ async function smallerPicture(file) {
 }
 
 async function store(noteId, file) {
-  if (file.size > 15 * 1048576) {
-    const mb = Math.round(file.size / 1048576);
+  const { note: most } = await fileLimits();
+  if (file.size > most) {
+    const size = mb(file.size); const cap = mb(most);
     throw new Error(file.type.startsWith('video/')
-      ? `This video is ${mb} MB; videos in notes can be up to 15 MB. Make it shorter or smaller, or put it on Google Drive or YouTube and paste the link into the page.`
-      : `${file.name} is ${mb} MB; files in notes can be up to 15 MB. Put it on Google Drive or OneDrive and paste the link into the page.`);
+      ? `This video is ${size} MB; videos in notes can be up to ${cap} MB. Make it shorter or smaller, or put it on Google Drive or YouTube and paste the link into the page.`
+      : `${file.name} is ${size} MB; files in notes can be up to ${cap} MB. Put it on Google Drive or OneDrive and paste the link into the page.`);
   }
   const form = new FormData();
   form.append('note', noteId);

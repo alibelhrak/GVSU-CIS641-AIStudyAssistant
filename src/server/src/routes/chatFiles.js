@@ -6,8 +6,8 @@
  *                                   → { id, url, name, mimeType, size, w, h }
  *   GET  /api/chat-files/:id?k=…    (no login) the file, by its signed address
  *
- * The upload is checked against the chat (you must be in it), and counts toward the same limit per
- * student as files in notes (MAX_USER_FILES). It is linked to a message when that message is sent (attachFiles below).
+ * The upload is checked against the chat (you must be in it), and counts toward the same 100 MB per
+ * student as files in notes. It is linked to a message when that message is sent (attachFiles below).
  */
 import crypto from 'node:crypto';
 import { Router } from 'express';
@@ -16,10 +16,11 @@ import mongoose from 'mongoose';
 import { config } from '../config.js';
 import { ChatFile, DmThread, Group, NoteFile, User } from '../models/index.js';
 import { noteAccess, isShared } from '../services/access.js';
-import { MAX_USER_FILES } from '../services/storage.js';
 import { h, HttpError } from '../middleware/error.js';
+import { cloudPut, maxFile, sendFile, UPLOAD_CAP, userQuota } from '../services/cloud.js';
 
 export const MAX_CHAT_FILE = 10 * 1024 * 1024;     // 10 MB per file
+const MAX_USER_FILES = 100 * 1024 * 1024;          // shared with files in notes (the free database is 512 MB)
 export const MAX_FILES_PER_MESSAGE = 10;
 
 const sign = (id) => crypto.createHmac('sha256', config.jwtSecret).update(`chat-file:${id}`).digest('hex').slice(0, 32);
@@ -89,52 +90,45 @@ publicChatFiles.get('/:id', h(async (req, res) => {
   if (!mongoose.isValidObjectId(id) || !same(k, sign(id))) throw new HttpError(404, 'File not found');
   const f = await ChatFile.findById(id).lean();
   if (!f) throw new HttpError(404, 'This file was deleted');
-  const data = Buffer.from(f.data.buffer ?? f.data);
   const inline = INLINE.test(f.mimeType);
-  res.set({
+  await sendFile(req, res, f, {
     'Content-Type': inline ? f.mimeType : 'application/octet-stream',
     'Content-Disposition': `${inline && req.query.download === undefined ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(f.name)}`,
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'private, max-age=86400',
-    'Accept-Ranges': 'bytes',
     ...(inline && f.mimeType !== 'application/pdf' ? { 'Content-Security-Policy': "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox" } : {}),
   });
-  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
-  if (range && (range[1] || range[2])) {
-    let start = range[1] ? Number(range[1]) : Math.max(0, data.length - Number(range[2]));
-    let end = range[1] && range[2] ? Number(range[2]) : data.length - 1;
-    end = Math.min(end, data.length - 1);
-    if (start > end || start >= data.length) { res.status(416).set('Content-Range', `bytes */${data.length}`).end(); return; }
-    start = Math.max(0, start);
-    res.status(206).set('Content-Range', `bytes ${start}-${end}/${data.length}`).send(data.subarray(start, end + 1));
-    return;
-  }
-  res.send(data);
 }));
 
 const r = Router();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_CHAT_FILE, files: 1 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: UPLOAD_CAP, files: 1 } });
+const chatTooBig = () => new HttpError(413, `That file is too big (${Math.round(maxFile(MAX_CHAT_FILE) / 1048576)} MB at most).`);
 
 r.post('/', (req, res, next) => upload.single('file')(req, res, (err) => {
-  if (err?.code === 'LIMIT_FILE_SIZE') return next(new HttpError(413, 'That file is too big (10 MB at most).'));
+  if (err?.code === 'LIMIT_FILE_SIZE') return next(chatTooBig());
   return next(err);
 }), h(async (req, res) => {
   const { kind, ref } = req.body || {};
   if (!['group', 'note', 'dm'].includes(kind)) throw new HttpError(400, 'Unknown chat');
   if (!req.file) throw new HttpError(400, 'Choose a file');
+  if (req.file.size > maxFile(MAX_CHAT_FILE)) throw chatTooBig();
   if (!(await inChat(req.userId, kind, ref))) throw new HttpError(403, 'You can’t send files in this chat');
   const [a, b] = await Promise.all([
     ChatFile.aggregate([{ $match: { user: new mongoose.Types.ObjectId(String(req.userId)) } }, { $group: { _id: null, n: { $sum: '$size' } } }]),
     NoteFile.aggregate([{ $match: { user: new mongoose.Types.ObjectId(String(req.userId)) } }, { $group: { _id: null, n: { $sum: '$size' } } }]),
   ]);
-  if ((a[0]?.n || 0) + (b[0]?.n || 0) + req.file.size > MAX_USER_FILES) {
-    throw new HttpError(413, `You have used your ${MAX_USER_FILES / 1048576} MB of files. Delete some old chat files or files in notes first.`);
+  const quota = userQuota(MAX_USER_FILES);
+  if ((a[0]?.n || 0) + (b[0]?.n || 0) + req.file.size > quota) {
+    throw new HttpError(413, `You have used your ${Math.round(quota / 1048576)} MB of files. Delete some old chat files or files in notes first.`);
   }
   const name = String(Buffer.from(req.file.originalname || 'file', 'latin1').toString('utf8')).replace(/[\\/\0]/g, '_').slice(0, 200) || 'file';
   const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) < 20000 ? Math.round(Number(v)) : undefined);
+  const mimeType = String(req.file.mimetype || 'application/octet-stream').slice(0, 150);
+  let cloud = null;
+  try { cloud = await cloudPut(req.file.buffer, { mimeType, kind: 'chat' }); } catch (err) { throw new HttpError(err.status || 502, err.message); }
   const f = await ChatFile.create({
-    user: req.userId, kind, ref, name, size: req.file.size, data: req.file.buffer,
-    mimeType: String(req.file.mimetype || 'application/octet-stream').slice(0, 150), w: num(req.body.w), h: num(req.body.h),
+    user: req.userId, kind, ref, name, size: req.file.size, ...(cloud ? { cloud } : { data: req.file.buffer }),
+    mimeType, w: num(req.body.w), h: num(req.body.h),
   });
   res.status(201).json(fileView(f));
 }));

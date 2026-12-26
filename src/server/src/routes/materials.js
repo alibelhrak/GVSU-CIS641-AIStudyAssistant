@@ -3,6 +3,7 @@ import path from 'node:path';
 import { Router } from 'express';
 import multer from 'multer';
 import { MAX_STORED_FILE, sendStored, storeFiles } from '../services/storage.js';
+import { maxFile, UPLOAD_CAP } from '../services/cloud.js';
 import { config } from '../config.js';
 import { Material } from '../models/index.js';
 import { h, HttpError } from '../middleware/error.js';
@@ -11,7 +12,7 @@ import { moveToTrash } from '../services/trash.js';
 
 // Files are kept in the database (services/storage.js): Render's disk is wiped on every redeploy.
 // Materials uploaded before that still live on the disk (storedName) and are served from there.
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_STORED_FILE, files: 10 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: UPLOAD_CAP, files: 10 } });   // storeFiles() checks the real limit
 
 const r = Router();
 
@@ -30,7 +31,7 @@ r.post('/link', h(async (req, res) => {
 
 // Upload files
 r.post('/upload', (req, res, next) => upload.array('files', 10)(req, res, (err) => {
-  if (err?.code === 'LIMIT_FILE_SIZE') return next(new HttpError(413, 'A file is larger than 15 MB. Add big files as a link instead (Google Drive, OneDrive…).'));
+  if (err?.code === 'LIMIT_FILE_SIZE') return next(new HttpError(413, `A file is larger than ${Math.round(maxFile(MAX_STORED_FILE) / 1048576)} MB. Add big files as a link instead (Google Drive, OneDrive…).`));
   return next(err);
 }), h(async (req, res) => {
   const files = req.files || [];
@@ -49,7 +50,7 @@ r.post('/upload', (req, res, next) => upload.array('files', 10)(req, res, (err) 
 r.get('/:id/file', h(async (req, res) => {
   const m = await Material.findOne({ _id: req.params.id, user: req.userId, kind: 'file' });
   if (!m) throw new HttpError(404, 'File not found');
-  if (m.blob) return sendStored(res, m.blob, req.userId, { name: m.name, download: req.query.download !== undefined });
+  if (m.blob) return sendStored(res, m.blob, req.userId, { name: m.name, download: req.query.download !== undefined, req });
   const file = path.join(config.uploadDir, path.basename(m.storedName || ''));
   try { await fs.access(file); } catch { throw new HttpError(410, 'This file was uploaded before files were kept in the database, and the server lost it when it restarted. Upload it again, please.'); }
   if (req.query.download === undefined && m.mimeType === 'application/pdf') { res.set('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(m.name)}`); return res.sendFile(file); }

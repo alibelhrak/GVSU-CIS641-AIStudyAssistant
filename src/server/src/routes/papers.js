@@ -20,6 +20,7 @@ import { config } from '../config.js';
 import { Course, Highlight, Paper, PaperChat, PaperIndex } from '../models/index.js';
 import { answer, ensureIndex, paperGuide, pickQuotes, retrieve } from '../services/rag.js';
 import { MAX_STORED_FILE, deleteStored, sendStored, storeFiles } from '../services/storage.js';
+import { maxFile, UPLOAD_CAP } from '../services/cloud.js';
 import { buildFileContext } from '../services/fileContext.js';
 import { fetchLLM } from '../services/llmGuard.js';
 import { hourlyLimit } from '../services/aiJson.js';
@@ -28,7 +29,7 @@ import { h, HttpError } from '../middleware/error.js';
 const r = Router();
 const MAX_PAPERS = 500;
 const MAX_TEXT = 800_000;
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_STORED_FILE, files: 1, fieldSize: 4 * 1024 * 1024 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: UPLOAD_CAP, files: 1, fieldSize: 4 * 1024 * 1024 } });   // storeFiles() checks the real limit
 const askLimit = hourlyLimit(40);
 const clean = (s, max) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const oid = (id) => { if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'Paper not found'); return id; };
@@ -138,7 +139,7 @@ r.post('/', h(async (req, res) => {
 }));
 
 const takePdf = (req, res, next) => upload.single('file')(req, res, (err) => {
-  if (err?.code === 'LIMIT_FILE_SIZE') return next(new HttpError(413, 'This PDF is larger than 15 MB.'));
+  if (err?.code === 'LIMIT_FILE_SIZE') return next(new HttpError(413, `This PDF is larger than ${Math.round(maxFile(MAX_STORED_FILE) / 1048576)} MB.`));
   return next(err);
 });
 const pdfName = (f) => Buffer.from(f.originalname || 'paper.pdf', 'latin1').toString('utf8');
@@ -248,7 +249,7 @@ r.post('/:id/pdf', takePdf, h(async (req, res) => {
 r.get('/:id/pdf', h(async (req, res) => {
   const p = await mine(req);
   if (!p.pdf) throw new HttpError(404, 'This paper has no PDF yet');
-  await sendStored(res, p.pdf, req.userId, { name: p.pdfName || `${p.title}.pdf`, download: req.query.download !== undefined });
+  await sendStored(res, p.pdf, req.userId, { name: p.pdfName || `${p.title}.pdf`, download: req.query.download !== undefined, req });
 }));
 
 r.delete('/:id', h(async (req, res) => {

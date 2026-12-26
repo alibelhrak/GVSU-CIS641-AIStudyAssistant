@@ -8,7 +8,7 @@ import { deleteStored } from './storage.js';
 import path from 'node:path';
 import { config } from '../config.js';
 import {
-  Course, Task, StudySession, StudyLog, Material, Note, Conversation, Folder, TrashItem,
+  Course, Task, StudySession, StudyLog, Material, Note, Conversation, Folder, TrashItem, NoteFile, ChatFile,
 } from '../models/index.js';
 import { HttpError } from '../middleware/error.js';
 
@@ -123,9 +123,15 @@ export async function restoreFromTrash(item) {
 
 /** Remove Trash items for good, with their uploaded files */
 export async function deleteForever(filter) {
-  const items = await TrashItem.find(filter).select('files').lean();
+  const items = await TrashItem.find(filter).select('files items').lean();
   if (!items.length) return 0;
   const files = items.flatMap((i) => i.files || []);
+  // pictures, videos and files added to the pages (and the pages' comment threads) go with them
+  const noteIds = items.flatMap((i) => (i.items || []).filter((g) => g.model === 'Note').flatMap((g) => g.docs.map((d) => d._id)));
+  if (noteIds.length) {
+    await NoteFile.deleteMany({ note: { $in: noteIds } });
+    await ChatFile.deleteMany({ kind: 'note', ref: { $in: noteIds } });
+  }
   await deleteStored(files.filter((f) => f.startsWith('db:')).map((f) => f.slice(3)));   // files kept in the database
   await Promise.all(files.filter((f) => !f.startsWith('db:')).map((f) => fs.rm(path.join(config.uploadDir, path.basename(f)), { force: true })));
   await TrashItem.deleteMany({ _id: { $in: items.map((i) => i._id) } });
