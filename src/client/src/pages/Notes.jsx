@@ -818,7 +818,7 @@ function NoteEditor({ note, dark, onChange, onReady, onAi, onComment, onNewDatab
       {!readOnly && <SuggestionMenuController triggerCharacter="@" getItems={getMentions} suggestionMenuComponent={MentionMenu} />}
       <FormattingToolbarController formattingToolbar={Toolbar} />
     </BlockNoteView>
-    {!waiting && <NoteOutline editor={editor} noteId={note.id} wrap={wrap} canSummarize={Boolean(user)} />}
+    {!waiting && <NoteOutline editor={editor} noteId={note.id} canSummarize={Boolean(user)} />}
     </div>
   );
 }

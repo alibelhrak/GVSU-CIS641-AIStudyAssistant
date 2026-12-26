@@ -32,6 +32,7 @@ import Chat from './pages/Chat.jsx';
 import { TrashPanel } from './lib/trash.jsx';
 import { Avatar } from './lib/avatar.jsx';
 import QuickFind from './pages/QuickFind.jsx';
+import PageOutline from './lib/PageOutline.jsx';
 import Inbox, { useInboxCount } from './pages/Inbox.jsx';
 import { useResizable } from './lib/resize.jsx';
 
@@ -334,6 +335,7 @@ function Shell() {
             </Suspense>
           )}
         </main>
+        {!loading && !pageFor(pathname).bare && <PageOutline path={pathname} />}
       </div>
     </div>
   );
