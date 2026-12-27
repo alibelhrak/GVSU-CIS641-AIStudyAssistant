@@ -26,11 +26,12 @@ function waitFor(res) {
 }
 
 /**
- * Main service first. If it is out of free requests (429), down (5xx) or unreachable, the same request
+ * Main service first. If it is out of free requests (429), down (5xx), unreachable or silent for MAIN_WAIT, the same request
  * goes to the backup service (LLM_BACKUP_*), and the main one is skipped for a while.
  */
 let mainPausedUntil = 0;
 const MAIN_PAUSE_MAX = 60 * 60 * 1000;
+const MAIN_WAIT = Number(process.env.LLM_MAIN_WAIT_MS) || 25_000;   // how long to wait for the main service to start answering
 
 /** The request rewritten for the backup service, or null if there is none for it */
 export function forBackup(url, options, shrinkForBackup) {
@@ -83,11 +84,20 @@ export async function fetchLLM(url, options, opts = {}) {
   if (!backup) return withRetries(url, forMain(url, options), opts);
   if (Date.now() >= mainPausedUntil) {
     let res = null;
+    // a main service that doesn't answer at all within MAIN_WAIT counts as down (the backup is tried instead)
+    const own = new AbortController();
+    const outer = options.signal;
+    const relay = () => own.abort(outer.reason);
+    if (outer?.aborted) throw outer.reason ?? new DOMException('Aborted', 'AbortError');
+    outer?.addEventListener('abort', relay, { once: true });
+    const slow = setTimeout(() => own.abort(new DOMException('The main AI service did not answer in time', 'TimeoutError')), MAIN_WAIT);
     try {
-      res = await fetch(url, forMain(url, options));
+      res = await fetch(url, { ...forMain(url, options), signal: own.signal });
     } catch (err) {
-      if (err.name === 'AbortError') throw err;
-      console.warn('Main AI service unreachable:', err.message);
+      if (outer?.aborted) throw err;           // the caller gave up (or its own time limit ran out)
+      console.warn('Main AI service unreachable:', own.signal.aborted ? `no answer in ${MAIN_WAIT / 1000} s` : err.message);
+    } finally {
+      clearTimeout(slow);
     }
     if (res && res.status !== 429 && res.status < 500) return res;
     // Out of free requests or down: pause the main service and use the backup

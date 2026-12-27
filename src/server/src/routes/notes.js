@@ -250,7 +250,7 @@ r.post('/ai', h(async (req, res) => {
       signal: controller.signal,
       headers: { 'Content-Type': 'application/json', ...(config.llm.apiKey ? { Authorization: `Bearer ${config.llm.apiKey}` } : {}) },
       body: JSON.stringify({
-        model: config.llm.chatModel, stream: true, temperature: 0.4, max_tokens: 2500,
+        model: config.llm.chatModel, stream: true, temperature: 0.4, max_tokens: 2500, reasoning_effort: 'low',   // writing needs little thinking: starts faster
         messages: [{ role: 'system', content: appLang === 'English' ? WRITE : `${WRITE}\nThe app is set to ${appLang}: when the page is empty or the student writes the request in ${appLang}, write in ${appLang}.` }, { role: 'user', content: parts.join('\n\n') }],
       }),
     });

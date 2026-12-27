@@ -87,6 +87,11 @@ export function NoteAI({ editor, ctx, title, start, onClose, notify }) {
     setResult('');
     setPhase('writing');
     let text = '';
+    // never wait forever: no first words in 60 s, or a pause of 40 s in the middle, ends it with a message
+    let late = false;
+    let watch = 0;
+    const wait = (ms) => { clearTimeout(watch); watch = setTimeout(() => { late = true; controller.abort(); }, ms); };
+    wait(60_000);
     try {
       const res = await fetch('/api/notes/ai', {
         method: 'POST',
@@ -112,16 +117,19 @@ export function NoteAI({ editor, ctx, title, start, onClose, notify }) {
         if (done) break;
         text += decoder.decode(value, { stream: true });
         setResult(text);
+        wait(40_000);
       }
       text = text.replace(/^\s*```(?:markdown|md)?\s*\n([\s\S]*?)\n```\s*$/, '$1').trim();
       setResult(text);
       if (!text) throw new Error('The AI sent an empty answer. Try again.');
       setPhase('done');
     } catch (err) {
-      if (err.name === 'AbortError') { setPhase(text.trim() ? 'done' : 'ask'); return; }
+      if (err.name === 'AbortError' && !late) { setPhase(text.trim() ? 'done' : 'ask'); return; }
+      if (late) { notify(text.trim() ? 'The AI stopped in the middle. Here is what it wrote.' : 'The AI took too long to answer. Try again.'); setPhase(text.trim() ? 'done' : 'ask'); return; }
       notify(err.message);
       setPhase(text.trim() ? 'done' : 'ask');
     } finally {
+      clearTimeout(watch);
       if (abort.current === controller) abort.current = null;
       setPrompt('');
       setTimeout(() => inputRef.current?.focus(), 0);
