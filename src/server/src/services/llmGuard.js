@@ -31,7 +31,51 @@ function waitFor(res) {
  */
 let mainPausedUntil = 0;
 const MAIN_PAUSE_MAX = 60 * 60 * 1000;
-const MAIN_WAIT = Number(process.env.LLM_MAIN_WAIT_MS) || 25_000;   // how long to wait for the main service to start answering
+const MAIN_WAIT = Number(process.env.LLM_MAIN_WAIT_MS) || 25_000;   // how long to wait for the main service to start streaming an answer
+const MAIN_WAIT_WHOLE = Math.max(MAIN_WAIT, 70_000);              // ...or to send a whole (not streamed) answer
+
+/**
+ * Some backups take only so many tokens per request (Groq's free plan: 8,000 a minute, counting the answer's
+ * max_tokens). LLM_BACKUP_MAX_TOKENS sets it; for Groq it defaults to 7,500. 0 = no limit.
+ */
+function backupBudget() {
+  const set = Number(process.env.LLM_BACKUP_MAX_TOKENS);
+  if (Number.isFinite(set) && process.env.LLM_BACKUP_MAX_TOKENS !== '') return set;
+  return /groq\.com/.test(config.llm.backup.baseUrl) ? 7500 : 0;
+}
+const tokensOf = (s) => Math.ceil(String(s).length / 3.3);   // a safe guess (real counts are usually lower)
+const CUT_NOTE = '\n[... the rest was left out to fit the backup AI ...]';
+
+/** Shortens the longest texts (the page, file excerpts) until the request fits the budget; the newest message stays whole */
+export function fitBudget(body, budget) {
+  if (!budget || !Array.isArray(body.messages)) return body;
+  body.max_tokens = Math.min(body.max_tokens || 1500, Math.max(600, Math.floor(budget * 0.2)));
+  const fixed = tokensOf(JSON.stringify(body.tools || [])) + 60 * body.messages.length + 150 + body.max_tokens;
+  // every piece of text that can be shortened: [get, set]
+  const slots = [];
+  body.messages.forEach((m, i) => {
+    const last = i === body.messages.length - 1;
+    if (typeof m.content === 'string') slots.push({ last, get: () => m.content, set: (v) => { m.content = v; } });
+    else if (Array.isArray(m.content)) for (const part of m.content) if (part?.type === 'text') slots.push({ last, get: () => part.text, set: (v) => { part.text = v; } });
+  });
+  let cut = false;
+  const total = () => slots.reduce((n, s) => n + tokensOf(s.get() || ''), 0) + fixed;
+  for (let guard = 0; guard < 50 && total() > budget; guard += 1) {
+    const pick = slots.filter((s) => !s.last).sort((a, b) => (b.get() || '').length - (a.get() || '').length)[0]
+      || slots.sort((a, b) => (b.get() || '').length - (a.get() || '').length)[0];
+    const text = pick?.get() || '';
+    if (text.length <= 400) break;
+    const overChars = Math.ceil((total() - budget) * 3.3) + CUT_NOTE.length + 20;
+    pick.set(text.slice(0, Math.max(300, text.length - overChars)).replace(/\.\.\. the rest was left out[\s\S]*$/, '') + CUT_NOTE);
+    cut = true;
+  }
+  // it saw only part of the page: rewriting the whole page would lose the rest
+  if (cut && Array.isArray(body.tools)) {
+    body.tools = body.tools.filter((t) => t?.function?.name !== 'replace_page');
+    if (!body.tools.length) { delete body.tools; delete body.tool_choice; }
+  }
+  return body;
+}
 
 /** The request rewritten for the backup service, or null if there is none for it */
 export function forBackup(url, options, shrinkForBackup) {
@@ -47,6 +91,7 @@ export function forBackup(url, options, shrinkForBackup) {
   delete body.reasoning_effort;
   // Smaller file excerpts for the backup's free plan
   if (shrinkForBackup && Array.isArray(body.messages)) body.messages = shrinkForBackup(body.messages);
+  fitBudget(body, backupBudget());
   // Gemini's "thought signatures" on tool calls mean nothing to another service
   for (const m of body.messages || []) for (const tc of m.tool_calls || []) delete tc.extra_content;
   const headers = { ...(options.headers || {}) };
@@ -126,12 +171,15 @@ export async function fetchLLM(url, options, opts = {}) {
     const relay = () => own.abort(outer.reason);
     if (outer?.aborted) throw outer.reason ?? new DOMException('Aborted', 'AbortError');
     outer?.addEventListener('abort', relay, { once: true });
-    const slow = setTimeout(() => own.abort(new DOMException('The main AI service did not answer in time', 'TimeoutError')), MAIN_WAIT);
+    let streams = false;
+    try { streams = Boolean(JSON.parse(options.body).stream); } catch { /* not JSON */ }
+    const limit = streams ? MAIN_WAIT : MAIN_WAIT_WHOLE;
+    const slow = setTimeout(() => own.abort(new DOMException('The main AI service did not answer in time', 'TimeoutError')), limit);
     try {
       res = await fetch(url, { ...forMain(url, options), signal: own.signal });
     } catch (err) {
       if (outer?.aborted) throw err;           // the caller gave up (or its own time limit ran out)
-      console.warn('Main AI service unreachable:', own.signal.aborted ? `no answer in ${MAIN_WAIT / 1000} s` : err.message);
+      console.warn('Main AI service unreachable:', own.signal.aborted ? `no answer in ${limit / 1000} s` : err.message);
     } finally {
       clearTimeout(slow);
     }
