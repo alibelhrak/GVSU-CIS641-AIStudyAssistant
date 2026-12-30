@@ -36,6 +36,8 @@ export const config = {
     model: process.env.LLM_MODEL || '',
     // The chat can use a different (bigger) model than the recommendation text. Defaults to LLM_MODEL.
     chatModel: process.env.CHAT_MODEL || process.env.LLM_MODEL || '',
+    // another model of the same service, tried when the main one is overloaded (e.g. a second Gemini model)
+    fallbackModel: process.env.LLM_FALLBACK_MODEL || '',
     // A model that can read images, used only when the student attaches a picture (Groq: qwen/qwen3.8-27b)
     visionModel: process.env.VISION_MODEL || '',
     timeoutMs: Number(process.env.LLM_TIMEOUT_MS) || 30000,

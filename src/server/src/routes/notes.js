@@ -263,7 +263,7 @@ r.post('/ai', h(async (req, res) => {
     clearTimeout(timer);
     const detail = await upstream.text().catch(() => '');
     console.warn('Notes AI: LLM responded', upstream.status, detail.slice(0, 300));
-    throw new HttpError(502, upstream.status === 429 ? 'The AI is busy right now. Wait a few seconds and try again.' : 'The AI service returned an error. Try again in a moment.');
+    throw new HttpError(502, upstream.status === 429 ? 'The AI is busy right now. Wait a few seconds and try again.' : upstream.status === 503 ? "The AI is overloaded right now (high demand). Wait a minute and try again." : 'The AI service returned an error. Try again in a moment.');
   }
 
   // Pass the words on as plain text while they arrive

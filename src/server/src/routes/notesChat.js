@@ -154,7 +154,7 @@ export default async function notesChat(req, res) {
     console.warn('Notes chat: LLM responded', upstream.status, detail.slice(0, 300));
     fail(502, upstream.status === 429 ? 'The AI is busy right now (rate limit). Wait a few seconds and try again.'
       : upstream.status === 413 ? 'This page (with its files) is too long for the AI at once. Ask about one section, or attach a shorter file.'
-        : 'The AI service returned an error. Try again in a moment.');
+        : upstream.status === 503 ? "The AI is overloaded right now (high demand). Wait a minute and try again." : 'The AI service returned an error. Try again in a moment.');
     return null;
   }
 

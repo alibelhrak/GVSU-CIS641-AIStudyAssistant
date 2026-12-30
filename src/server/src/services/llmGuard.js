@@ -65,9 +65,23 @@ function forMain(url, options) {
   } catch { return options; }
 }
 
+const OVERLOADED = new Set([500, 502, 503, 504]);   // "high demand" and other short outages
+const BUSY_WAITS = [1500, 4000];
+
 async function withRetries(url, options, { retries = 3, maxWait = 65000, onWait } = {}) {
+  let busy = 0;
   for (let attempt = 0; ; attempt += 1) {
     const res = await fetch(url, options);
+    // overloaded for a moment (Gemini: 503 "high demand"): wait a little and ask again, twice at most
+    if (OVERLOADED.has(res.status) && busy < BUSY_WAITS.length) {
+      const ms = BUSY_WAITS[busy]; busy += 1;
+      console.warn(`AI service answered ${res.status}. Trying again in ${ms / 1000} s`);
+      await res.body?.cancel().catch(() => {});
+      await sleep(ms, options.signal);
+      if (options.signal?.aborted) return res;
+      attempt -= 1;
+      continue;
+    }
     if (res.status !== 429 || attempt >= retries) return res;
     const ms = waitFor(res);
     if (ms > maxWait) return res;
@@ -79,9 +93,31 @@ async function withRetries(url, options, { retries = 3, maxWait = 65000, onWait 
   }
 }
 
+/** The same request with another model of the main service (LLM_FALLBACK_MODEL), or null */
+function withFallbackModel(url, options) {
+  const fb = config.llm.fallbackModel;
+  if (!fb || !url.startsWith(`${config.llm.baseUrl}/`)) return null;
+  try {
+    const body = JSON.parse(options.body);
+    if (body.model === fb || JSON.stringify(body.messages || []).includes('"image_url"')) return null;
+    return { ...options, body: JSON.stringify({ ...body, model: fb }) };
+  } catch { return null; }
+}
+
+/** When one model is overloaded, another model of the same service usually isn't */
+async function mainThenFallbackModel(url, options, opts) {
+  const res = await withRetries(url, options, opts);
+  if (!(OVERLOADED.has(res.status) || res.status === 429) || options.signal?.aborted) return res;
+  const other = withFallbackModel(url, options);
+  if (!other) return res;
+  console.warn(`Main AI model answered ${res.status}: trying ${config.llm.fallbackModel}`);
+  await res.body?.cancel().catch(() => {});
+  return withRetries(url, other, { ...opts, retries: 1 });
+}
+
 export async function fetchLLM(url, options, opts = {}) {
   const backup = forBackup(url, options, opts.shrinkForBackup);
-  if (!backup) return withRetries(url, forMain(url, options), opts);
+  if (!backup) return mainThenFallbackModel(url, forMain(url, options), opts);
   if (Date.now() >= mainPausedUntil) {
     let res = null;
     // a main service that doesn't answer at all within MAIN_WAIT counts as down (the backup is tried instead)

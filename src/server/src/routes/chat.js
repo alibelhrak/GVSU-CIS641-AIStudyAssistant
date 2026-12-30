@@ -417,6 +417,7 @@ r.post('/', h(async (req, res) => {
     const why = {
       429: 'The AI is busy right now (rate limit). Wait a few seconds and try again.',
       413: 'That is too much text for the AI at once. Attach a shorter file or start a new chat.',
+      503: "The AI is overloaded right now (high demand). Wait a minute and try again.",
     }[upstream.status];
     fail(502, why || 'The AI service returned an error. Try again in a moment.');
     return null;
