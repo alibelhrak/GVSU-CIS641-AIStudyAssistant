@@ -451,6 +451,65 @@ function AppPreview() {
   );
 }
 
+/* ---------- Papers: a notebook that answers only from your papers ---------- */
+const PAPER_STEPS = [1500, 1900, 2300, 3200];
+function PapersShowcase() {
+  const step = useLoop(PAPER_STEPS);
+  return (
+    <div className="sc-window sc-papers" aria-hidden="true">
+      <div className="pv-bar"><span className="pv-dot" /><span className="pv-dot" /><span className="pv-dot" /><span className="pv-url">Papers › Notebook</span></div>
+      <div className="sc-papers-body">
+        <div className="sc-paper-list">
+          {['Attention Is All You Need', 'BERT: Pre-training of Deep Bidirectional Transformers', 'An Image is Worth 16x16 Words'].map((n, k) => (
+            <span key={n} className={`sc-paper ${k < 2 ? 'on' : ''}`}><i>📄</i>{n}</span>
+          ))}
+        </div>
+        <div className="sc-nb">
+          {step >= 1 && <p className="sc-nb-q">{t('How is BERT different from the original Transformer?')}</p>}
+          {step >= 2 && (
+            <p className="sc-nb-a">
+              {t('BERT keeps only the encoder of the Transformer')} <b className={`sc-cite ${step >= 3 ? 'press' : ''}`}>1</b>{' '}
+              {t('and trains it to fill in masked words, reading the text in both directions')} <b className="sc-cite">2</b>.
+            </p>
+          )}
+          {step >= 3 && (
+            <div className="sc-pdf">
+              <span className="sc-pdf-h">BERT · {t('Page')} 3</span>
+              <span className="sc-pdf-line" /><span className="sc-pdf-line mark" /><span className="sc-pdf-line short" />
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- StudyPilot inside Claude / ChatGPT ---------- */
+const MCP_STEPS = [1400, 1700, 1500, 3400];
+function ConnectorShowcase() {
+  const step = useLoop(MCP_STEPS);
+  return (
+    <div className="sc-window sc-mcp" aria-hidden="true">
+      <div className="pv-bar"><span className="pv-dot" /><span className="pv-dot" /><span className="pv-dot" /><span className="pv-url">{t('Your AI app')}</span></div>
+      <div className="sc-mcp-body">
+        <p className="sc-mcp-q">{t("What's due this week? Plan two study sessions for it.")}</p>
+        {step >= 1 && <span className="sc-mcp-tool"><i>✦</i>StudyPilot · get_deadlines <em>✓</em></span>}
+        {step >= 2 && <span className="sc-mcp-tool"><i>✦</i>StudyPilot · add_study_session ×2 <em>✓</em></span>}
+        {step >= 3 && (
+          <div className="sc-mcp-a">
+            <p>{t('You have 2 things due:')}</p>
+            <ul>
+              <li><b>Quiz 4: regression</b> · STA 610 · {t('Tue')}</li>
+              <li><b>Use case diagram</b> · CIS 641 · {t('Thu')}</li>
+            </ul>
+            <p>{t('I added sessions on Monday at 19:00 and Wednesday at 18:00 to your StudyPilot schedule.')}</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const FEATURES = [
   { icon: 'book', title: 'Courses with weekly goals', text: 'Add each course, with an optional goal of hours a week, and watch it fill up as you log time.' },
   { icon: 'check', title: 'Assignments & exams', text: 'Keep every deadline in one list with its type, priority and the hours it needs.' },
@@ -467,6 +526,12 @@ const FEATURES = [
   { icon: 'play', title: 'Code that runs', text: 'Write Python, JavaScript, SQL or HTML in your notes and run it right there, with VS Code shortcuts and AI completions.' },
   { icon: 'folder', title: 'Folders and course groups', text: 'Pages sort themselves by course. Drag them into your own folders, like "Midterm prep".' },
   { icon: 'trash', title: 'Trash with Undo', text: 'Deleted something by mistake? Undo it at once, or restore it from the Trash for 30 days.' },
+  { icon: 'library', title: 'Papers & notebook', text: 'A library for research papers with citations, and a notebook that answers only from the papers you pick, citing the page.', hot: true },
+  { icon: 'quiz', title: 'Practice exams', text: 'The AI writes a timed exam from your notes or files, grades it, and shows the topics you miss most.', hot: true },
+  { icon: 'cards', title: 'Flashcards', text: 'Make cards from any page with AI, then review them with spaced repetition: Again, Hard, Good or Easy.' },
+  { icon: 'target', title: 'Focus timer', text: 'A full-screen Pomodoro timer with clock styles and backgrounds. Focus time counts toward your study hours.' },
+  { icon: 'spark', title: 'Works in Claude & ChatGPT', text: 'Add StudyPilot to Claude, ChatGPT, Cursor or VS Code in one click, and ask about your deadlines and notes from there.', hot: true },
+  { icon: 'list', title: 'On this page', text: 'Long notes and pages get an outline on the side, like Notion, with a one-line AI summary of each section.' },
 ];
 
 const STEPS = [
@@ -605,9 +670,40 @@ export default function Landing() {
             <li><Icon name="spark" size={16} /><span><b>Turns them into study tools.</b> "Quiz me on the whole deck" or "summarize chapter 4" covers the file from start to end.</span></li>
             <li><Icon name="mic" size={16} /><span><b>Talk to it.</b> Dictate a question, or use Voice mode to hear the answers.</span></li>
             <li><Icon name="history" size={16} /><span><b>Remembers.</b> Every chat is saved, with tables, code and quizzes when you need them.</span></li>
+            <li><Icon name="refresh" size={16} /><span><b>Always answers.</b> When the main AI is busy, StudyPilot tries again and switches to a backup AI by itself.</span></li>
           </ul>
         </div>
         <div data-reveal style={{ transitionDelay: '.1s' }}><ChatShowcase /></div>
+      </section>
+
+      <section className="lp-section lp-wrap showcase flip" id="papers">
+        <div className="sc-text" data-reveal>
+          <span className="eyebrow"><Icon name="library" size={14} /> {t('Papers & study tools')}</span>
+          <h2>{t('Answers from your papers, not from the internet.')}</h2>
+          <p className="muted">{t('Keep your readings in one library, and turn your notes into exams and flashcards.')}</p>
+          <ul className="sc-list">
+            <li><Icon name="library" size={16} /><span><b>{t('Paper library:')}</b> {t('add a paper by DOI, arXiv id or PDF, highlight it, and copy its citation in APA, IEEE, MLA or BibTeX.')}</span></li>
+            <li><Icon name="chat" size={16} /><span><b>{t('Notebook:')}</b> {t('pick a few papers and ask. The answer uses only those papers, and every number opens the PDF at the right page.')}</span></li>
+            <li><Icon name="quiz" size={16} /><span><b>{t('Practice exams:')}</b> {t('timed, graded by the AI, with the topics you miss most.')}</span></li>
+            <li><Icon name="cards" size={16} /><span><b>{t('Flashcards:')}</b> {t('made from any page, reviewed with spaced repetition.')}</span></li>
+          </ul>
+        </div>
+        <div data-reveal style={{ transitionDelay: '.1s' }}><PapersShowcase /></div>
+      </section>
+
+      <section className="lp-section lp-wrap showcase" id="connections">
+        <div className="sc-text" data-reveal>
+          <span className="eyebrow"><Icon name="spark" size={14} /> {t('Connections')}</span>
+          <h2>{t('Use StudyPilot from Claude and ChatGPT.')}</h2>
+          <p className="muted">{t('Already chatting with another AI? Connect StudyPilot to it and it can see your planner too.')}</p>
+          <ul className="sc-list">
+            <li><Icon name="link" size={16} /><span><b>{t('One click:')}</b> {t('Add to Claude, ChatGPT, Cursor or VS Code from Connections in the sidebar. The button turns into Remove once it is connected.')}</span></li>
+            <li><Icon name="calendar" size={16} /><span><b>{t('It works with your data:')}</b> {t('deadlines, schedule, notes, papers and flashcards. It can add tasks and study sessions, and write notes.')}</span></li>
+            <li><Icon name="shield" size={16} /><span><b>{t('You stay in control:')}</b> {t('you approve each app when you sign in, and you can remove it any time.')}</span></li>
+            <li><Icon name="calendar" size={16} /><span><b>{t('Calendars and Zoom')}</b> {t('are in the same Connections page.')}</span></li>
+          </ul>
+        </div>
+        <div data-reveal style={{ transitionDelay: '.1s' }}><ConnectorShowcase /></div>
       </section>
 
       <section className="lp-section lp-wrap showcase flip" id="notes">

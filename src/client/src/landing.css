@@ -469,3 +469,32 @@
 .sc-bb-type.t-project{background:rgba(112,72,232,.12);color:#7048e8}
 .sc-bb-due{font-size:.68rem;color:var(--muted);font-weight:600}
 @keyframes blink{50%{opacity:0}}
+
+/* ---------- Papers notebook showcase ---------- */
+.sc-papers-body{display:grid;grid-template-columns:38% 1fr;min-height:300px}
+.sc-paper-list{display:grid;align-content:start;gap:6px;padding:14px 10px;border-right:1px solid var(--line);background:var(--surface)}
+.sc-paper{display:flex;gap:6px;align-items:flex-start;padding:7px 8px;border-radius:8px;font-size:.74rem;line-height:1.3;color:var(--muted)}
+.sc-paper i{font-style:normal}
+.sc-paper.on{background:var(--accent-soft);color:var(--fg);font-weight:600}
+.sc-nb{position:relative;display:grid;align-content:start;gap:10px;padding:16px}
+.sc-nb-q{justify-self:end;max-width:90%;margin:0;padding:8px 12px;border-radius:14px 14px 4px 14px;background:var(--accent);color:#fff;font-size:.8rem;animation:sc-pop .3s ease}
+.sc-nb-a{margin:0;font-size:.82rem;line-height:1.55;animation:sc-pop .3s ease}
+.sc-cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:6px;background:var(--accent-soft);color:var(--accent);font-size:.68rem;vertical-align:1px;transition:transform .2s}
+.sc-cite.press{transform:scale(1.25);box-shadow:0 0 0 3px var(--accent-soft)}
+.sc-pdf{display:grid;gap:7px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);animation:sc-pop .3s ease}
+.sc-pdf-h{font-size:.7rem;font-weight:700;color:var(--muted)}
+.sc-pdf-line{height:7px;border-radius:4px;background:color-mix(in srgb,var(--fg) 10%,transparent)}
+.sc-pdf-line.mark{background:color-mix(in srgb,#fcc419 55%,transparent)}
+.sc-pdf-line.short{width:60%}
+
+/* ---------- StudyPilot inside Claude / ChatGPT ---------- */
+.sc-mcp-body{display:grid;align-content:start;gap:10px;min-height:300px;padding:18px}
+.sc-mcp-q{justify-self:end;max-width:85%;margin:0;padding:9px 13px;border-radius:14px 14px 4px 14px;background:color-mix(in srgb,var(--fg) 8%,transparent);font-size:.82rem}
+.sc-mcp-tool{justify-self:start;display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;font:500 .74rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);animation:sc-pop .3s ease}
+.sc-mcp-tool i{font-style:normal;color:var(--accent)}
+.sc-mcp-tool em{font-style:normal;color:#2f9e44}
+.sc-mcp-a{font-size:.82rem;line-height:1.55;animation:sc-pop .3s ease}
+.sc-mcp-a p{margin:0 0 6px}
+.sc-mcp-a ul{margin:0 0 6px;padding-left:18px}
+@keyframes sc-pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (max-width:700px){.sc-papers-body{grid-template-columns:1fr}.sc-paper-list{grid-auto-flow:column;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}}

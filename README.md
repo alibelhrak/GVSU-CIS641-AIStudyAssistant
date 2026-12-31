@@ -22,6 +22,10 @@
   ·
   <a href="#17-connect-your-calendars">Calendars</a>
   ·
+  <a href="#19-use-studypilot-from-claude-or-chatgpt">Claude &amp; ChatGPT</a>
+  ·
+  <a href="#20-papers-and-the-notebook">Papers</a>
+  ·
   <a href="src/README.md">Developer guide</a>
   ·
   <a href="docs/software_requirements_specification_final.md">Requirements</a>
@@ -46,12 +50,19 @@ Built for **CIS 641 (Software Engineering)** at Grand Valley State University.
 | **Dashboard** | See what to study next, hours studied this week against each course's goal, today's sessions and what is due soon |
 | **Courses** | Add courses with a color and an optional weekly study-hour goal; **Edit course** changes the code, name, goal and color |
 | **Assignments & Exams** | Add tasks with a type, due date, priority and the hours they need; tick them off when done |
-| **Study Schedule** | Plan study sessions on a weekly calendar and tick them off; deadlines show in red |
-| **Materials** | Upload files (PDFs, slides, notes, up to 20 MB) or save links for each course |
+| **Study Schedule** | Plan study sessions on a weekly calendar and tick them off; deadlines show in red. **Drag** a session to another day or time, or click it to change it |
+| **Materials** | Upload files (PDFs, slides, notes, up to 50 MB each when cloud storage is set up, 15 MB otherwise) or save links for each course |
 | **Notes** | Notion-style pages with sub-pages, emoji icons, covers (gradients or your own picture), favorites, course tags and search. The list groups pages **by course** and into **your own folders**. Each page can use small, default or large text and full width. Type **/** for headings, lists, to-dos, tables, code, quotes and pictures. Saves while you type |
 | **Code in notes** | Code blocks for about 45 languages with 16 color themes, VS Code shortcuts and AI completions. **Run** Python, JavaScript, SQL and HTML right in the page; the output appears below the code (it runs in your browser, never on the server) |
 | **AI in your notes** | Select text or press **Ctrl+J** to have AI improve, shorten, explain, translate or turn it into a table; or type **/** for Continue writing, Summarize, Key takeaways, Practice quiz and Flashcards. Every answer is a preview first: **Replace**, **Insert**, **Try again** or **Discard** |
 | **Notes AI chat** | An **Ask AI** panel next to every page, like Notion AI: ask about the page, attach files or pictures, or ask it to fix, rewrite or add to the page. Each change is listed as a step, highlighted in the page, and can be undone in one click. Answers have Copy, Add to page, 👍 / 👎 and Undo |
+| **On this page** | Long note pages, the Dashboard and other long pages get an outline at the right edge, like Notion: a line per section that opens into the list of headings on hover. In notes, each heading shows a one-line AI summary of its section |
+| **Papers** | A library for research papers: add one by **DOI**, **arXiv id** or **PDF**, read and highlight it, add notes and tags, and copy its citation in **APA, IEEE, MLA or BibTeX** |
+| **Notebook** | Like NotebookLM: pick papers and ask questions. The answer comes **only** from passages of those papers, and every citation number opens the PDF **at that page with the passage marked** |
+| **Practice exams** | The AI writes an exam from your pages, files or pasted text. Take it **timed**, get it **graded** (short answers graded by the AI), review every answer, and see the **topics you miss most** |
+| **Flashcards** | Decks of cards, made by hand or **by the AI from any page**, reviewed with **spaced repetition** (Again / Hard / Good / Easy) and a **Study now** button for every card that is due |
+| **Focus timer** | A Pomodoro timer (25 minutes of focus, then a break) for anything, or for a course or one of its tasks. Open it **full screen** with a choice of **clock styles and backgrounds**. Finished focus time is added to your study hours by itself |
+| **Connections** | Use StudyPilot **from Claude, ChatGPT, Cursor, VS Code or Claude Code**: one **Add** button connects it (it turns into **Remove** once connected). The AI app can then read your deadlines, schedule, notes, papers and flashcards, and add tasks, study sessions and notes. Calendars and Zoom are on the same **Connections** page (sidebar, under Dashboard) |
 | **AI recommendations** | Advice on what to study next, with a session plan the student can **accept** (added to the schedule) or **dismiss** |
 | **Ask AI** | Chat with an AI study coach that sees the student's courses, deadlines, hours and notes. It explains, plans and quizzes, and it can **add courses, exams, assignments and study sessions**, and **search, read and write notes**, each change with an **Undo** button |
 | **Files, pictures and voice** | Attach almost any file to a question: PDFs (scanned ones too), Word, PowerPoint, Excel, OpenDocument, EPUB, RTF, ZIP folders of code, any text or code file, and pictures. **Whole files are read, up to about 250 pages each**: for every question the AI gets the parts that matter (or pieces from the whole file for a summary or quiz) and says which **page or slide** its answer comes from. Files stay available for the whole conversation. Dictate with the microphone, or use **Voice mode** to talk and hear the answers |
@@ -74,6 +85,7 @@ Built for **CIS 641 (Software Engineering)** at Grand Valley State University.
 | **Live co-editing** | Everyone who can edit a shared page sees the changes **as they are typed**, with each person's colored cursor and name, and their faces at the top of the page |
 | **Study groups** | Make a group for a project team or a study circle and **invite** classmates (they **Accept** or **Decline**; nobody is added without agreeing): members, a **group chat**, **shared deadlines** (each member can copy one into their own assignments) and the **pages the group edits together** |
 | **Group meetings** | **Start Zoom** in a study group starts a Zoom call right away; **Schedule** plans one for later. Everyone in the group gets an email (and a push notification) with the Join link; for scheduled meetings the email carries a **calendar invitation** (Outlook, Gmail and Apple Calendar can add it in one click), and cancelling removes it from everyone's calendar. Each meeting also has an **Add to calendar** button (Google, Outlook, Apple). Only the person starting the meeting links their Zoom account (Settings › Connected apps). Groups can also schedule a meeting with a pasted Microsoft Teams or Google Meet link |
+| **Contact us** | A [Contact](https://gvsu-cis641-aistudyassistant.onrender.com/contact) page (footer of every page, and Settings › About) for questions, bugs, copyright or privacy requests |
 | **Safety** | [Terms of Service](https://gvsu-cis641-aistudyassistant.onrender.com/terms) (accepted at sign-up, with a "13 or older" check) and [community guidelines](https://gvsu-cis641-aistudyassistant.onrender.com/guidelines) for everything shared. A **Report** button (🚩) on shared pages, public pages and group chat messages sends the report to the moderator, who can take the content down with one click |
 | **Trash** | Anything you delete (courses, tasks, sessions, files, pages, chats) waits in the Trash for 30 days. **Undo** right after deleting, or **Restore** it later |
 | **Reminders** | Turn on a morning summary of your top priorities, deadline alerts, study-session alerts and a Sunday progress email, sent by **email** and as **push notifications** on your phone or computer |
@@ -85,6 +97,14 @@ Built for **CIS 641 (Software Engineering)** at Grand Valley State University.
 
 ## What's new
 
+- **The AI always answers (December 2026):** when Google Gemini is overloaded ("high demand") or slow, StudyPilot asks again, can try a second Gemini model, and then switches to the backup (gpt-oss-120b on Groq), shortening long pages so they fit its free plan. If the AI still can't answer, you get a clear message instead of a spinner that never stops.
+- **On this page (December 2026):** an outline at the right edge of long notes and pages, like Notion's: one line per section, the list of headings on hover, and in notes a one-line AI summary of each section.
+- **Bigger files with cloud storage (December 2026):** when the server has cloud storage set up (Backblaze B2, or Cloudflare R2 first), files can be up to **50 MB** (videos in notes too) with 1 GB per student; without it, files stay in the database (15 MB each).
+- **Use StudyPilot from Claude and ChatGPT (December 2026):** the new **Connections** page adds StudyPilot to Claude, ChatGPT, Cursor or VS Code in one click, so you can ask them about your deadlines and notes, or have them plan study sessions. See [Use StudyPilot from Claude or ChatGPT](#19-use-studypilot-from-claude-or-chatgpt).
+- **Full-screen focus timer (December 2026):** the Pomodoro timer can fill the screen, with several clock styles and backgrounds, and no longer needs a course.
+- **Drag sessions in Study Schedule (December 2026):** drag a study session to another day or time, or click it to change it.
+- **Papers, notebook, practice exams and flashcards (December 2026):** a research-paper library with citations, a notebook that answers only from the papers you pick (citing the page), AI-written practice exams with grading, and flashcards with spaced repetition. See [Papers and the notebook](#20-papers-and-the-notebook) and [Practice exams, flashcards and focus](#21-practice-exams-flashcards-and-focus).
+- **Contact us (December 2026):** a contact form for questions, bugs and privacy requests.
 - **Tips on the Dashboard (December 2026):** six short animations at the bottom of the Dashboard show how to import from Blackboard, plan your week, use Ask AI, take notes, make a study group and message a classmate. Click one to watch it larger, or hide the tips.
 - **Messages (December 2026):** private chats from any profile. Messages from people who aren't your contacts arrive as message requests, by email too, and wait in a Requests tab until you accept.
 - **Connected calendars (December 2026):** import courses and deadlines from Blackboard, Canvas or Moodle, and show classes, work and meetings from Google Calendar, Outlook or Apple Calendar in Study Schedule, all kept up to date (Courses or Study Schedule page).
@@ -185,7 +205,7 @@ Go to **Notes** and pick a template (Lecture notes, Study guide, Assignment plan
 - The **⋯** menu at the top of a page can **Duplicate** it, **Move** it inside another page, show its **Page history**, **Lock** it, and **Export** it as **PDF**, **Word (.docx)** or **Markdown**. **Import** (next to *New page*) turns a Word, Excel (.xlsx, .ods, .csv), Markdown, text or HTML file into a page.
 - **Put any file into the page you're on:** drag it onto the page, type **/file**, or click **Insert a file** under the page. **Import** in the page list asks: **Into this page** or **As a new page**.
 - **Tables work like small spreadsheets:** select cells and click **Merge cells** (or split them again), color cells and text, turn the first row or column into headers, drag column edges to resize, and add or remove rows and columns from the handles. Sheets from Excel keep their merged cells and column widths, and wide tables scroll sideways. **Notes AI** can format tables too: ask it to *color the header*, *add stripes*, *bold the group rows*, *merge these cells* or *center the numbers*, and it changes the table without retyping it (Undo works).
-- **Drag any file onto a page.** Excel, CSV and OpenDocument sheets become tables, Word and Markdown files become text, and code files become a code block in their language, right where you drop them. Pictures are kept in the page; PDFs, slides, ZIPs, audio and video are stored with the page (up to 15 MB each, 200 MB per student) and shown as file, audio or video blocks that open by a private link.
+- **Drag any file onto a page.** Excel, CSV and OpenDocument sheets become tables, Word and Markdown files become text, and code files become a code block in their language, right where you drop them. Pictures are kept in the page; PDFs, slides, ZIPs, audio and video are stored with the page (up to 10 MB each, 100 MB per student) and shown as file, audio or video blocks that open by a private link.
 - In **Notes AI**, an attached Excel or CSV file has an **Insert as table** button, and asking to *insert this table* copies every sheet into the page exactly, without the AI rewriting the numbers. **Undo** takes it back out.
 
 **Organize your pages.** The list on the left groups your pages **by course** (from each page's course tag). Make your own **folders** with the folder button next to *Folders*, then drag a page onto a folder, or hover a page and click its folder icon. Click a group to open or close it. Drag the edge of the list to make it wider. The **T** button at the top of a page sets its **text size** and **full width**.
@@ -366,6 +386,20 @@ Paste it and choose what to import: **deadlines** (courses and assignments, quiz
 
 Open someone's profile on the **People** page and click **Message**. If you are contacts, the chat starts right away. If not, your message is a **message request**: they get an email and find it under **Messages › Requests**, where they **Accept**, reply, or **Delete** it. You can send up to 3 messages until they answer.
 
+### 19. Use StudyPilot from Claude or ChatGPT
+
+Open **Connections** in the sidebar (under Dashboard) and click **Add** next to Claude, ChatGPT, Cursor or VS Code. Sign in to StudyPilot when the app asks and approve it. The button then turns into **Remove**. Now ask that app things like *"What's due this week?"* or *"Plan two study sessions for my STA 610 quiz"*: it reads your StudyPilot data and adds what you ask for. Remove the connection any time from the same page.
+
+### 20. Papers and the notebook
+
+On **Papers**, add a paper by its DOI, arXiv id or PDF. Open it to read and highlight, add notes and tags, or copy its citation (APA, IEEE, MLA, BibTeX). To ask questions, tick a few papers and open the **Notebook**: the answers use only those papers, and each number like **[2]** opens the PDF at the page it comes from.
+
+### 21. Practice exams, flashcards and focus
+
+- **Practice exams:** choose pages, files or text (or use *Make a practice exam* in a note page's **⋯** menu) and the AI writes an exam. Take it with a timer, see your grade and every answer explained, and find your weakest topics.
+- **Flashcards:** make a deck by hand, or from a note page's **⋯** menu (*Make flashcards*). **Study now** shows the cards that are due; rate each one Again, Hard, Good or Easy.
+- **Focus timer:** start it from the sidebar, optionally for a course or task, and click the full-screen button to choose a clock style and a background. Finished focus time counts toward your study hours.
+
 ## How the AI works
 
 The AI recommendations are designed so that the language model **can never invent hours or dates**:
@@ -384,7 +418,7 @@ The **Notes AI panel** sends the page as a list of blocks, each with its ID, plu
 
 **Long files** are read whole in the browser (up to about 250 pages). The server cuts them into pieces of about 1,800 characters that keep their page or slide number, and with each question sends the AI the pieces that matter: the whole file if it fits, otherwise the best matches for the question (BM25 search), the start of the file and any page or slide that is named, or pieces spread over the whole file for a summary or quiz.
 
-Any OpenAI-compatible model works: Google Gemini (free, used online, through its OpenAI-compatible address), with [Groq](https://console.groq.com) as an automatic backup when Gemini's free plan runs out, OpenAI, or a local model through [Ollama](https://ollama.com). Without a model, the app still works and uses rule-based text; only the chat is turned off.
+Any OpenAI-compatible model works: Google Gemini (free, used online, through its OpenAI-compatible address), with [Groq](https://console.groq.com) (gpt-oss-120b) as an automatic backup when Gemini is overloaded, slow or out of free requests (overloaded requests are tried again first, and long requests are shortened to fit the backup's free plan), OpenAI, or a local model through [Ollama](https://ollama.com). Without a model, the app still works and uses rule-based text; only the chat is turned off.
 
 ## Tech stack
 
@@ -394,9 +428,11 @@ Any OpenAI-compatible model works: Google Gemini (free, used online, through its
 | Running code | [Pyodide](https://pyodide.org) (Python in WebAssembly), [sql.js](https://sql.js.org) (SQLite), web workers and a sandboxed iframe, all in the browser |
 | Back end | Node.js 22, Express 5, JSON Web Token login, bcrypt password hashing, Multer file uploads |
 | Database | MongoDB (MongoDB Atlas online), Mongoose |
+| File storage | S3-compatible cloud storage (Backblaze B2 online, Cloudflare R2 supported) through the AWS SDK, with MongoDB as the fallback |
+| AI app connector | Model Context Protocol (MCP) server with OAuth 2.1 sign-in, for Claude, ChatGPT, Cursor and VS Code |
 | AI | Any OpenAI-compatible chat API with tool calling (Google Gemini online, Groq as automatic backup); a vision model for pictures; BM25 search over long files |
 | Voice | The browser's Web Speech API (speech to text and text to speech) |
-| Email and notifications | Brevo email API (password reset and reminder emails), Web Push with VAPID keys (`web-push`), a GitHub Actions schedule that wakes the server every 15 minutes |
+| Email and notifications | Brevo email API (password reset and reminder emails), Web Push with VAPID keys (`web-push`), a GitHub Actions schedule that wakes the server every 30 minutes |
 | Hosting | Render (one web service serves the API and the built React app) |
 | Phone and desktop app | Installable web app (web app manifest, service worker, one-click install button); Android and Windows store packages made with PWABuilder |
 | Local deployment | Docker Compose (MongoDB, API, and nginx serving the app) |
