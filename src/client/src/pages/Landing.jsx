@@ -510,6 +510,66 @@ function ConnectorShowcase() {
   );
 }
 
+/* ---------- Tour: every page of the app, as real screenshots ---------- */
+const TOUR = [
+  { id: 'dashboard', icon: 'home', label: 'Dashboard', text: 'What to study next with a ready plan, hours this week for each course, today\'s sessions and what is due soon.' },
+  { id: 'connections', icon: 'link', label: 'Connections', text: 'Add StudyPilot to Claude, ChatGPT, Cursor or VS Code in one click. Calendars and Zoom are here too.' },
+  { id: 'courses', icon: 'book', label: 'Courses', text: 'Every course with its weekly goal, open tasks, hours this week and materials.' },
+  { id: 'tasks', icon: 'check', label: 'Assignments & Exams', text: 'One list of every deadline, with its type, priority and the hours it needs.' },
+  { id: 'schedule', icon: 'calendar', label: 'Study Schedule', text: 'Plan sessions on a week calendar, drag them to another day, and see deadlines and classes on the same week.' },
+  { id: 'focus', icon: 'target', label: 'Focus timer', text: 'A full-screen Pomodoro timer with clock styles and backgrounds. Focus time is added to your hours.' },
+  { id: 'materials', icon: 'clip', label: 'Materials', text: 'The files and links for each course in one place.' },
+  { id: 'notes', icon: 'note', label: 'Notes', text: 'Notion-style pages with folders, covers and an outline on the side for long pages.' },
+  { id: 'notes-ai', icon: 'spark', label: 'AI in notes', text: 'Select text to improve, shorten, explain or translate it, or ask the Notes AI to change the page for you.' },
+  { id: 'databases', icon: 'database', label: 'Databases', text: 'Track assignments as a table, a board, a calendar or a gallery.' },
+  { id: 'code', icon: 'play', label: 'Code', text: 'Python, JavaScript, SQL and HTML that run right inside your notes.' },
+  { id: 'flashcards', icon: 'cards', label: 'Flashcards', text: 'Cards made by the AI from your pages, reviewed with spaced repetition.' },
+  { id: 'exams', icon: 'quiz', label: 'Practice exams', text: 'Timed exams written from your material, graded, with the topics you miss most.' },
+  { id: 'papers', icon: 'library', label: 'Papers', text: 'A paper library with citations, and a notebook that answers only from the papers you pick.' },
+  { id: 'groups', icon: 'users', label: 'Study groups', text: 'A group chat, shared deadlines and pages, and Zoom meetings for your team.' },
+  { id: 'people', icon: 'user', label: 'People', text: 'Your profile, classmates you may know, contacts and private messages.' },
+  { id: 'chat', icon: 'chat', label: 'Ask AI', text: 'A study coach that knows your semester, reads whole files and adds things for you.' },
+];
+
+function Tour() {
+  const [at, setAt] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const boxRef = useRef(null);
+  const [seen, setSeen] = useState(false);
+  // start moving only when the section is on screen; stop for good once the visitor picks a tab
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.3 });
+    if (boxRef.current) io.observe(boxRef.current);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    if (paused || !seen || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const id = setTimeout(() => setAt((a) => (a + 1) % TOUR.length), 5000);
+    return () => clearTimeout(id);
+  }, [at, paused, seen]);
+  const cur = TOUR[at];
+  return (
+    <div className="tour" ref={boxRef}>
+      <div className="tour-tabs" role="tablist" aria-label={t('Pages of the app')}>
+        {TOUR.map((s, k) => (
+          <button key={s.id} type="button" role="tab" aria-selected={k === at} className={k === at ? 'on' : ''}
+            onClick={() => { setAt(k); setPaused(true); }}>
+            <Icon name={s.icon} size={14} />{t(s.label)}
+          </button>
+        ))}
+      </div>
+      <figure className="tour-shot">
+        <div className="pv-bar"><span className="pv-dot" /><span className="pv-dot" /><span className="pv-dot" /><span className="pv-url">studypilot · {t(cur.label)}</span></div>
+        <img key={cur.id} src={`/tour/${cur.id}.webp`} alt={`${t(cur.label)}: ${t(cur.text)}`} width={1440} height={900} loading="lazy" decoding="async" />
+        {!paused && seen && <span className="tour-progress" key={`p${at}`} />}
+      </figure>
+      <p className="tour-cap"><b>{t(cur.label)}.</b> {t(cur.text)}</p>
+      {/* the next picture loads early so switching is instant */}
+      <link rel="prefetch" href={`/tour/${TOUR[(at + 1) % TOUR.length].id}.webp`} />
+    </div>
+  );
+}
+
 const FEATURES = [
   { icon: 'book', title: 'Courses with weekly goals', text: 'Add each course, with an optional goal of hours a week, and watch it fill up as you log time.' },
   { icon: 'check', title: 'Assignments & exams', text: 'Keep every deadline in one list with its type, priority and the hours it needs.' },
@@ -596,6 +656,7 @@ export default function Landing() {
         <div className="lp-wrap lp-nav-in">
           <a className="lp-brand" href="#top"><img src="/logo.png" alt="" width={30} height={30} style={{ display: 'block' }} />Study Assistant</a>
           <nav className="lp-links" ref={linksRef}>
+            <a href="#tour">Tour</a>
             <a href="#features">Features</a>
             <a href="#ask-ai">Ask AI</a>
             <a href="#notes">Notes</a>
@@ -603,6 +664,8 @@ export default function Landing() {
             <a href="#together">Together</a>
             <a href="#blackboard">Calendars</a>
             <a href="#people">People</a>
+            <a href="#papers">Papers</a>
+            <a href="#connections">Claude &amp; ChatGPT</a>
             <a href="#code">Code</a>
             <a href="#how">How the AI works</a>
             <a href="#themes">Themes</a>
@@ -620,7 +683,7 @@ export default function Landing() {
 
       <section className="hero lp-wrap" id="top">
         <div className="hero-glow" aria-hidden="true" />
-        <a className="eyebrow new-pill" href="#blackboard" data-reveal><b>New</b><span>Import Blackboard, Google Calendar, Outlook… · Messages</span><Icon name="arrow" size={13} /></a>
+        <a className="eyebrow new-pill" href="#connections" data-reveal><b>New</b><span>{t('Use it from Claude & ChatGPT · Papers · Focus timer')}</span><Icon name="arrow" size={13} /></a>
         <h1 data-reveal>Know exactly<br /><span className="grad">what to study next.</span></h1>
         <p className="hero-sub" data-reveal>
           Courses, deadlines, study sessions, notes and an AI study coach in one place. The assistant looks at what is due
@@ -640,6 +703,15 @@ export default function Landing() {
           </button>
         </div>
         <AppPreview />
+      </section>
+
+      <section className="lp-section lp-wrap" id="tour">
+        <div className="lp-head" data-reveal>
+          <span className="eyebrow">{t('Take the tour')}</span>
+          <h2>{t('See every page of StudyPilot.')}</h2>
+          <p className="muted">{t('Real screens with sample data. Click any page, or let it play.')}</p>
+        </div>
+        <div data-reveal><Tour /></div>
       </section>
 
       <section className="lp-section lp-wrap" id="features">
