@@ -190,7 +190,17 @@ export async function fetchLLM(url, options, opts = {}) {
     console.warn(`Main AI service ${res ? `answered ${res.status}` : 'failed'}: using the backup for ${Math.round(pause / 60000)} min`);
     await res?.body?.cancel().catch(() => {});
   }
-  return withRetries(backup[0], backup[1], opts);
+  try {
+    const out = await withRetries(backup[0], backup[1], opts);
+    if (out.status === 401 || out.status === 403) console.warn(`Backup AI service refused the key (${out.status}): check LLM_BACKUP_API_KEY`);
+    return out;
+  } catch (err) {
+    if (options.signal?.aborted) throw err;
+    // a broken backup (bad key, unreachable) must not show students a technical error: say "busy", and go back to the main service
+    console.warn('Backup AI service failed:', err.message);
+    mainPausedUntil = 0;
+    return new Response(JSON.stringify({ error: { message: 'The backup AI service failed' } }), { status: 503, headers: { 'content-type': 'application/json' } });
+  }
 }
 
 /** For tests */

@@ -1,3 +1,4 @@
+import './env.js';   // first: tidy the settings (keys pasted with spaces or line breaks)
 import fs from 'node:fs';
 import mongoose from 'mongoose';
 import { config, llmEnabled } from './config.js';
